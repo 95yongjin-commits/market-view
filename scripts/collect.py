@@ -210,11 +210,28 @@ def naver_prices(category: str, code: str, pages: int = 2) -> pd.Series:
     return pd.Series(data).sort_index()
 
 
+def naver_now(category: str, code: str, s: pd.Series) -> pd.Series:
+    """일별 목록에 아직 없는 오늘(현지 날짜) 값을 네이버 현재가로 붙인다.
+    美 채권 일별 종가는 현지 17:05(한국 07:05)에야 목록에 올라와 07:00 갱신이 하루 전 값을 쓰던 문제."""
+    try:
+        r = requests.get("https://m.stock.naver.com/front-api/marketIndex/productDetail",
+                         params={"category": category, "reutersCode": code}, headers=UA, timeout=10)
+        x = r.json().get("result") or {}
+        d = pd.Timestamp(str(x["localTradedAt"])[:10])
+        v = float(str(x["closePrice"]).replace(",", ""))
+        if len(s) and d > s.index[-1]:
+            s = pd.concat([s, pd.Series({d: v})])
+            log(f"금리 {code}: {d.date()} 현재가 {v} 추가 (일별 목록 미반영)")
+    except Exception as e:
+        log("현재가 보충 실패", code, e)
+    return s
+
+
 def collect_rates_fx() -> dict:
     bonds = []
     for code, name, grp in BONDS:
         try:
-            s = naver_prices("bond", code)
+            s = naver_now("bond", code, naver_prices("bond", code))
             st = series_stats(s, digits=3)
             if not st:
                 continue
