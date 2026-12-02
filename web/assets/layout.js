@@ -80,21 +80,44 @@
 
   /* ── 탭 전환 ───────────────────────────────────────── */
   const subOf = {};
+  let curP = null;
+  // 뒤로가기: 탭·하위 탭을 바꿀 때마다 브라우저 기록에 남겨, 뒤로가기가 사이트를 닫지 않고 직전 화면으로 가게 한다.
+  // 떠나는 화면의 스크롤 위치도 기록해 두었다가 돌아올 때 복원한다.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const stNow = () => ({ mv: 1, p: curP, sub: subOf[curP] || null });
+  const saveY = () => { const s = history.state; if (s && s.mv) history.replaceState({ ...s, y: window.scrollY }, ""); };
+  function record() {
+    const s = history.state, n = stNow();
+    if (s && s.mv && s.p === n.p && s.sub === n.sub) return;
+    history.pushState(n, "");
+  }
+  addEventListener("popstate", (e) => {
+    const s = e.state;
+    if (!s || !s.mv) return;
+    go(s.p, s.sub, true, "pop");
+    requestAnimationFrame(() => window.scrollTo(0, s.y || 0));
+  });
   function showSub(p, id, user) {
+    if (user && id !== subOf[p]) saveY();
     subOf[p] = id;
     SUBS[p].forEach(([sid]) => sec(sid).classList.toggle("on", sid === id));
     panes[p].querySelectorAll(".subtabs button").forEach((b) => b.classList.toggle("on", b.dataset.sub === id));
     ss("mv-sub-" + p, id);
-    if (user) { window.scrollTo(0, 0); dispatchEvent(new Event("resize")); }
+    if (user) { window.scrollTo(0, 0); dispatchEvent(new Event("resize")); record(); }
   }
-  function go(p, sub, keepScroll) {
+  // how: 생략 = 사용자 이동(기록 추가), "init" = 첫 화면(기록 교체), "pop" = 뒤로/앞으로(기록 그대로)
+  function go(p, sub, keepScroll, how) {
     if (!panes[p]) p = "home";
+    if (!how) saveY();
+    curP = p;
     Object.values(panes).forEach((x) => x.classList.toggle("on", x.dataset.p === p));
     document.querySelectorAll("[data-go]").forEach((a) => a.classList.toggle("on", a.dataset.go === p && !a.classList.contains("hm-go")));
     if (SUBS[p]) showSub(p, sub || subOf[p] || ss("mv-sub-" + p) || SUBS[p][0][0]);
     ss("mv-tab", p);
     if (!keepScroll) window.scrollTo(0, 0);
     dispatchEvent(new Event("resize")); // 숨겨져 있던 차트 다시 그리기
+    if (how === "init") history.replaceState({ ...stNow(), y: 0 }, "");
+    else if (!how) record();
   }
   const paneOf = (id) => { const s = sec(id); const p = s && s.closest(".pane"); return p ? p.dataset.p : null; };
   // 다른 섹션으로 가는 링크(#sec-…)는 해당 탭으로 이동
@@ -110,9 +133,9 @@
     sec(id).scrollIntoView();
   });
   const h = location.hash;
-  if (h.startsWith("#theme=")) go("sec", "sec-theme");
-  else if (h.startsWith("#sec-") && paneOf(h.slice(1))) { const id = h.slice(1), p = paneOf(id); go(p, SUBS[p] && SUBS[p].some(([s]) => s === id) ? id : undefined); }
-  else go(ss("mv-tab") || "home");
+  if (h.startsWith("#theme=")) go("sec", "sec-theme", false, "init");
+  else if (h.startsWith("#sec-") && paneOf(h.slice(1))) { const id = h.slice(1), p = paneOf(id); go(p, SUBS[p] && SUBS[p].some(([s]) => s === id) ? id : undefined, false, "init"); }
+  else go(ss("mv-tab") || "home", undefined, false, "init");
 
   /* ── 섹터별 종목: 섹터당 5개만, '더 보기'로 펼침 ─────── */
   const SHOW = 5;

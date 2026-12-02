@@ -44,7 +44,7 @@
       cur = DATA && DATA.themes.find((t) => t.id === id);
       if (!cur) return;
       if (!keepTab) tab = "ov";
-      if (location.hash !== `#theme=${id}`) history.replaceState(null, "", `#theme=${id}`);
+      if (location.hash !== `#theme=${id}`) history.replaceState(history.state, "", `#theme=${id}`);
       const t = cur;
       $("#modalBox").classList.add("wide");
       $("#modalBox").innerHTML = `
@@ -62,11 +62,11 @@
     function close() {
       $("#modal").classList.remove("show");
       $("#modalBox").classList.remove("wide");
-      if (location.hash.startsWith("#theme=")) history.replaceState(null, "", location.pathname + location.search);
+      if (location.hash.startsWith("#theme=")) history.replaceState(history.state, "", location.pathname + location.search);
     }
     // 바깥 클릭·ESC로 닫힐 때도 wide/해시 정리
     new MutationObserver(() => { if (!$("#modal").classList.contains("show")) { $("#modalBox").classList.remove("wide");
-      if (location.hash.startsWith("#theme=")) history.replaceState(null, "", location.pathname + location.search); } })
+      if (location.hash.startsWith("#theme=")) history.replaceState(history.state, "", location.pathname + location.search); } })
       .observe($("#modal"), { attributes: true, attributeFilter: ["class"] });
 
     function body() {
