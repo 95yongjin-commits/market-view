@@ -448,7 +448,8 @@ b.lv-warm, .gd.lv-warm .gd-h b { color: #f5a524; }
   display: flex; flex-direction: column; gap: 8px; cursor: pointer; color: inherit; font: inherit; transition: border-color .15s, transform .15s; }
 .th-card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .th-top { display: flex; justify-content: space-between; align-items: center; }
-.th-tag { font-size: 11.5px; color: var(--muted); }
+.th-tag { font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.th-new { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; background: var(--up); color: #fff; }
 .th-stg { font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .th-name { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .th-name small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }

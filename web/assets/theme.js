@@ -16,6 +16,8 @@
     fetch(`data/themes.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
       // test:true 테마는 테스트 화면(/test/)에서만 보인다
       if (d && d.themes && !/\/test\//.test(location.pathname)) d.themes = d.themes.filter((t) => !t.test);
+      // 최근에 추가한 테마가 맨 앞 (themes.json은 추가한 순서대로 쌓는다)
+      if (d && d.themes) d.themes.reverse();
       DATA = d; renderCards();
       const m = location.hash.match(/^#theme=([\w-]+)/);
       if (m) openTheme(m[1]);
@@ -26,11 +28,14 @@
       const box = $("#thCards");
       if (!DATA || !DATA.themes) return (box.innerHTML = `<div class="err">테마 데이터를 불러오지 못했습니다.</div>`);
       $("#asof-th").innerHTML = `갱신 ${esc(DATA.updated || "")}` + staleBadge("themes");
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      // 내용 기준일(asof)이 최근 7일 안이면 NEW
+      const isNew = (t) => t.asof && (today - new Date(t.asof + "T00:00:00")) / 864e5 <= 7;
       box.innerHTML = DATA.themes.map((t) => {
         const st = t.stat || {};
         const kr = t.stocks.filter((s) => s.country === "KR").length;
         return `<button type="button" class="th-card" data-id="${esc(t.id)}">
-          <div class="th-top"><span class="th-tag">${esc(t.tag)}</span><span class="th-stg">${STAGES[t.stage - 1] || ""}</span></div>
+          <div class="th-top"><span class="th-tag">${isNew(t) ? `<em class="th-new">NEW</em>` : ""}${esc(t.tag)}</span><span class="th-stg">${STAGES[t.stage - 1] || ""}</span></div>
           <div class="th-name">${esc(t.name)}<small>${esc(t.en)}</small></div>
           <p class="th-sum">${esc(t.summary)}</p>
           <div class="th-idx"><div><span class="k">테마 지수 1개월</span><span class="v ${cls(st.r1m)}">${pct(st.r1m)}</span></div>
