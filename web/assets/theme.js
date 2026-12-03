@@ -14,6 +14,8 @@
     let DATA = null, cur = null, tab = "ov", stF = { area: "all", rel: "all", sort: "group" }, per = 63, lineSet = "all";
 
     fetch(`data/themes.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+      // test:true 테마는 테스트 화면(/test/)에서만 보인다
+      if (d && d.themes && !/\/test\//.test(location.pathname)) d.themes = d.themes.filter((t) => !t.test);
       DATA = d; renderCards();
       const m = location.hash.match(/^#theme=([\w-]+)/);
       if (m) openTheme(m[1]);
