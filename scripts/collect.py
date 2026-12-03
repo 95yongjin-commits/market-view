@@ -585,6 +585,11 @@ def _themes():
     return collect_themes(CTX)
 
 
+def _leaders():
+    from leaders import collect_leaders
+    return collect_leaders(CTX)
+
+
 def _disclosures():
     from disclosures import collect_disclosures
     return collect_disclosures(CTX)
@@ -605,6 +610,7 @@ SECTIONS = {
     "stocks_global": _stocks_global,
     "valuechain": _valuechain,
     "themes": _themes,
+    "leaders": _leaders,
     "scan": _scan,
     "scan_ath": _scan_ath,
     "news": collect_news,

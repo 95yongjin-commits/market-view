@@ -38,6 +38,9 @@
     sec: [["sec-sector", "섹터 강세"], ["sec-stocks", "섹터별 종목"], ["sec-vc", "밸류체인"], ["sec-theme", "신기술 테마"], ["sec-scan", "차트 포착기"]],
     news: [["sec-news", "뉴스플로우"], ["sec-ds", "주요 공시"]],
   };
+  // 주간 테마(테스트 화면 /test/ 에만 있는 섹션): 있을 때만 '신기술 테마' 옆에 버튼 추가
+  if (sec("sec-lead")) SUBS.sec.splice(SUBS.sec.findIndex(([s]) => s === "sec-theme") + 1, 0, ["sec-lead", "주간 테마"]);
+  if (sec("sec-radar")) SUBS.sec.splice(SUBS.sec.findIndex(([s]) => s === "sec-lead") + 1, 0, ["sec-radar", "주도 레이더"]);
   Object.entries(SUBS).forEach(([p, list]) => {
     const bar = el("div", "subtabs", list.map(([id, l]) => `<button type="button" data-sub="${id}">${l}</button>`).join(""));
     panes[p].appendChild(bar);
