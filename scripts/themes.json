@@ -483,7 +483,6 @@
   },
   {
    "id": "pqc",
-   "test": true,
    "name": "양자암호",
    "en": "Post-Quantum Cryptography · 양자내성암호(PQC)·양자키분배(QKD)",
    "tag": "보안 · 정책 수요",

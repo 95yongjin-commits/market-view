@@ -44,4 +44,6 @@ PB용 사내 참고 시황 사이트. GitHub Pages(web/) + GitHub Actions 자동
 2. PDF 텍스트를 뽑아 읽고, 일정·수치는 웹 검색으로 최신 사실을 확인한다. 확인되지 않는 주장은 빼거나 "회사 측 발표 기준"으로 표기.
 3. `scripts/themes.json`에 항목 추가(기존 테마 형식 그대로). 종목 `rel`: direct/indirect/expect/alt(대체 관계, 테마 지수에서 제외). 티커는 실제 존재 확인.
 4. 로컬 미리보기(`collect.py --only themes`) → 사용자 확인 → push.
-- 현재 테마: cpo, sst(전고체), glass(유리기판).
+- 현재 테마: cpo, sst(전고체), glass(유리기판), pqc(양자암호, 2026-12-04 본 사이트 공개).
+- 화면 순서는 themes.json 역순(최근 추가가 맨 앞) — 새 테마는 배열 끝에 추가. 내용 기준일(asof)이 7일 이내면 카드에 NEW.
+- 테마에 `"test": true`를 넣으면 테스트 화면(/test/)에서만 보인다. 본 사이트 공개 시 그 줄만 삭제.
