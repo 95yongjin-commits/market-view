@@ -283,11 +283,17 @@
     }
 
     get("valuechain").then((d) => { vcData = d; if (d) initVC(); else renderVC(); });
-    get("scan").then((d) => {
+    // 차트 포착기 데이터(약 5.7MB)는 그 화면이 처음 보일 때만 받는다 (사이트 첫 화면을 가볍게)
+    const loadScan = () => get("scan").then((d) => {
       scData = d;
       if (!d) { $("#scTable").innerHTML = `<div class="err">가격 데이터를 불러오지 못했습니다.</div>`; return; }
       initScan();
     });
+    const scSec = document.getElementById("sec-scan");
+    if (scSec && "IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); loadScan(); } });
+      io.observe(scSec);
+    } else loadScan();
   }
   if (window.MV) start(); else document.addEventListener("mv:ready", start, { once: true });
 })();
