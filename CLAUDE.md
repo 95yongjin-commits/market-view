@@ -20,7 +20,7 @@ PB용 사내 참고 시황 사이트. GitHub Pages(web/) + GitHub Actions 자동
 - `scripts/collect.py`: 섹션별 수집(SECTIONS), `--only`, `--prev`(라이브 data URL 폴백) 지원. 결과는 `web/data/*.json`.
 - `scripts/scan.py`: 밸류체인·테마·차트 포착기 가격(yfinance). `scripts/disclosures.py`: DART 공시(시총 8,000억 이상). `scripts/links.py`: 텔레그램 KIM봇(추천 링크·이슈 일정).
 - `web/index.html` + `web/assets/*.js` (공용 헬퍼 `window.MV`). 정적 파일을 바꾸면 index.html의 `?v=` 번호를 올린다.
-- 워크플로: `update.yml`(시세), `disclosures.yml`(공시 10:00·14:00·18:10), `links.yml`(봇 30분마다). 모두 concurrency group `pages`.
+- 워크플로: `update.yml`(시세), `disclosures.yml`(공시 10:00·14:00·18:10), `links.yml`(봇 30분마다). 배포(deploy)는 모두 concurrency group `pages`. checkout은 `ref: main`(예약·수동 실행이 대기하는 사이 새 화면 코드가 올라와도 옛 화면으로 덮어쓰지 않게, 2026-12-04 공시 갱신이 차트 포착기 수정본을 덮어쓴 일 이후).
 
 ## 비밀번호 잠금 · 화면 구성 (2026-11-27 본 사이트 적용)
 - `scripts/seal.py`: collect.py 마지막에 `web/data/*.json`을 GitHub Secret `SITE_PASSWORD`로 암호화 → `web/data/enc/`, **평문은 삭제**. Actions에서 Secret이 없거나 잠금이 실패하면 배포 중단(평문 노출 방지).

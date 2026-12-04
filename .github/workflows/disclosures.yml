@@ -26,6 +26,8 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # 대기 중 새 코드가 올라왔어도 실행 시점의 최신 화면으로 배포
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
