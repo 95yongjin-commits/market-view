@@ -1,7 +1,18 @@
 {
- "rev": 3,
- "offset": 353965559,
+ "rev": 4,
+ "offset": 353965560,
  "items": [
+  {
+   "kind": "youtube",
+   "vid": "_VFJH1ZI5fg",
+   "url": "https://www.youtube.com/watch?v=_VFJH1ZI5fg",
+   "thumb": "https://i.ytimg.com/vi/_VFJH1ZI5fg/mqdefault.jpg",
+   "site": "YouTube",
+   "title": "\"지금은 비워야 할 자리가 아니다\"…연말 증시 어디로? | 여도은, 이선엽 AFW파트너스 대표 [글로벌 인터뷰]",
+   "source": "삼프로TV 3PROTV",
+   "posted": "2026-12-04 18:53",
+   "id": "10-0"
+  },
   {
    "kind": "youtube",
    "vid": "KPtvvA42fMU",
