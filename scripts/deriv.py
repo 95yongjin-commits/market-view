@@ -4,6 +4,7 @@ KRX 정보데이터시스템(로그인 세션, 기존 수급 섹션과 같은 �
   - 코스피200 선물 투자자별 순매수 (일별, 억원)      MDCSTAT13102
   - 코스피 프로그램 매매 차익·비차익 순매수 (일별, 억원) MDCSTAT02601 (하루씩 조회)
   - 코스피200 선물 베이시스 (최근월물, 일별)          MDCSTAT13401
+  - 투자자별 선물 '추정 평단' (직전 동시만기 다음 날부터 일별 순매수 계약 × 최근월물 종가로 평균단가 누적)
 을 받고, 다음 옵션 만기일(매월 둘째 목요일, 3·6·9·12월은 동시만기)을 계산한다.
 당일 데이터는 장 마감 후 확정 전이면 0으로 오므로 전부 0인 날은 뺀다.
 """
@@ -77,6 +78,66 @@ def _basis(s, d0: str, d1: str) -> dict[str, dict]:
     return {d: v for d, (_, v) in best.items()}
 
 
+MULT = 250_000  # 코스피200 선물 1포인트 = 25만원
+INV = ("외국인", "개인", "기관")
+
+
+def _futures_qty(s, d0: str, d1: str) -> dict[str, dict]:
+    """날짜별 투자자 순매수 계약 수."""
+    rows = _post(s, "MDCSTAT13102", strtDd=d0, endDd=d1, prodId="KR___FUK2I", isuCd="KR___FUK2I",
+                 inqTpCd="2", prtType="QTY", prtCheck="SUN", aggBasTpCd="", isuOpt="ALL", money="1", share="1")
+    out = {}
+    for x in rows:
+        v = {k: _num(x.get(c)) or 0 for k, c in (("외국인", "A12"), ("개인", "A09"), ("기관", "A07"))}
+        if any(v.values()):
+            out[x["TRD_DD"].replace("/", "-")] = v
+    return out
+
+
+def _last_quad(today: date) -> date:
+    """오늘 이전(오늘 제외) 가장 최근 동시만기(3·6·9·12월 둘째 목요일)."""
+    y, m = today.year, today.month
+    while True:
+        if m in (3, 6, 9, 12):
+            e = _second_thu(y, m)
+            if e < today:
+                return e
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+
+
+def _avg_cost(days: list[str], qty: dict, px: dict) -> dict:
+    """투자자별 포지션(계약)·평균단가를 날마다 누적. 같은 방향이면 가중평균, 반대 방향이면 줄이고(평단 유지),
+    방향이 뒤집히면 남는 부분을 그날 가격으로 새로 잡는다. 가격은 최근월물 종가(추정)."""
+    st = {k: [0.0, None] for k in INV}
+    series = []
+    for d in days:
+        p = px[d]["fut"]
+        for k in INV:
+            q = qty[d][k]
+            P, A = st[k]
+            if not q:
+                continue
+            if P == 0 or (P > 0) == (q > 0):
+                A = p if A is None or P == 0 else (A * abs(P) + p * abs(q)) / (abs(P) + abs(q))
+                P += q
+            elif abs(q) <= abs(P):
+                P += q
+                if P == 0:
+                    A = None
+            else:
+                P, A = P + q, p
+            st[k] = [P, A]
+        series.append({"date": d, "fut": p, **{k: (round(st[k][1], 2) if st[k][1] else None) for k in INV}})
+    now = {}
+    last = px[days[-1]]["fut"]
+    for k in INV:
+        P, A = st[k]
+        now[k] = {"pos": int(P), "avg": round(A, 2) if A else None,
+                  "pnl": round(P * (last - A) * MULT / EOK) if A else None,  # 억원
+                  "gap": round((last / A - 1) * 100, 2) if A else None}
+    return {"series": series, "now": now, "price": last}
+
+
 def _second_thu(y: int, m: int) -> date:
     d = date(y, m, 1)
     d += timedelta(days=(3 - d.weekday()) % 7)  # 첫 목요일
@@ -130,7 +191,17 @@ def collect_deriv(ctx: dict | None = None) -> dict:
         if p:
             prog.append({"date": d, **p})
 
-    bs = _basis(s, days[0].replace("-", ""), days[-1].replace("-", ""))
+    # 추정 평단: 직전 동시만기 다음 날부터 (그날부터 최근월물이 한 종목으로 이어짐)
+    q0 = _last_quad(today) + timedelta(days=1)
+    bs = _basis(s, min(q0.strftime("%Y%m%d"), days[0].replace("-", "")), days[-1].replace("-", ""))
+    cost = None
+    try:
+        qty = _futures_qty(s, q0.strftime("%Y%m%d"), d1)
+        cdays = sorted(d for d in qty if d in bs and d >= q0.isoformat())
+        if len(cdays) >= 3:
+            cost = {"start": cdays[0], "contract": bs[cdays[-1]]["name"], **_avg_cost(cdays, qty, bs)}
+    except Exception as e:
+        log("추정 평단 실패", e)
     basis = [{"date": d, **bs[d]} for d in days if d in bs]
     for r in fut:  # 차트 툴팁용 코스피200
         if r["date"] in bs:
@@ -165,4 +236,4 @@ def collect_deriv(ctx: dict | None = None) -> dict:
 
     log(f"파생 수급: {days[0]}~{days[-1]} {len(fut)}일, 프로그램 {len(prog)}일, 베이시스 {len(basis)}일")
     return {"updated": now_kst().strftime("%Y-%m-%d %H:%M"), "asof": days[-1],
-            "fut": fut, "prog": prog, "basis": basis, "summary": summary, "expiry": exp, "chips": chips}
+            "fut": fut, "prog": prog, "basis": basis, "summary": summary, "expiry": exp, "chips": chips, "cost": cost}

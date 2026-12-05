@@ -35,6 +35,7 @@
             <div id="dvFut"></div>
             ${ez("외국인이 선물을 며칠째 사거나 팔고 있는지가 핵심입니다. 선물은 지수 전체에 거는 것이라 현물보다 방향이 먼저 드러나는 경우가 많습니다. 다만 현물을 들고 있는 외국인이 헤지로 선물을 팔기도 해서, 순매수가 곧 상승을 뜻하지는 않습니다.")}
           </div>
+          ${costCard()}
           <div class="card">
             <div class="card-h"><h3>프로그램 매매 · 코스피</h3></div>
             <div class="ft">
@@ -70,6 +71,59 @@
       drawFut();
       bars($("#dvProg"), D.prog, [["비차익", "var(--accent)"], ["차익", "var(--faint)"]], false);
       basisLine($("#dvBasis"), D.basis);
+      if (D.cost) costLine($("#dvCost"), D.cost);
+    }
+
+    // 투자자별 선물 추정 평단 (직전 동시만기 다음 날부터 누적)
+    function costCard() {
+      const c = D.cost;
+      if (!c) return "";
+      const f = c.now["외국인"], won = (v) => (isN(v) ? (v > 0 ? "+" : "") + Math.round(v).toLocaleString("en-US") + "억" : "–");
+      const side = (n) => (n.pos > 0 ? "매수" : n.pos < 0 ? "매도" : "없음");
+      const zone = (n) => (!n.avg ? "–" : n.pos > 0 ? `${n.avg.toFixed(1)} 위` : `${n.avg.toFixed(1)} 아래`);
+      const man = (v) => (Math.abs(v) >= 10000 ? (Math.abs(v) / 10000).toFixed(1) + "만" : Math.abs(v).toLocaleString("en-US"));
+      const winNow = f.avg && (f.pos > 0 ? c.price >= f.avg : c.price <= f.avg);
+      return `<div class="card">
+        <div class="card-h"><h3>선물 추정 평단 <span class="muted sm-txt">${md(c.start)} 이후 · ${esc(c.contract)}</span></h3></div>
+        ${f.avg ? `<div class="dv-cost">
+          <div><span>외국인 추정 평단</span><b>${f.avg.toFixed(2)}</b></div>
+          <div><span>현재 선물</span><b>${c.price.toFixed(2)}</b><small class="${cls(f.gap)}">평단 대비 ${f.gap > 0 ? "+" : ""}${f.gap.toFixed(2)}%</small></div>
+        </div>
+        <p class="dv-say">외국인은 ${md(c.start)} 이후 선물 <b>${side(f)} ${man(f.pos)}계약</b>을 쌓았습니다. 지수가 <b>${zone(f)}</b>에 있으면 외국인 수익 구간이고, 지금은 <b class="${winNow ? "up" : "down"}">${winNow ? "외국인 수익" : "외국인 손실"} 구간</b>(평가 ${won(f.pnl)})입니다.</p>` : ""}
+        <div class="dv-tbl">
+          <div class="dv-tr th"><span>투자자</span><span>포지션</span><span>추정 평단</span><span>수익 구간</span><span>평가손익</span></div>
+          ${["외국인", "개인", "기관"].map((k) => { const n = c.now[k]; return `<div class="dv-tr">
+            <span><i style="background:${C[k]}"></i>${k}</span><span class="${cls(n.pos)}">${side(n)} ${n.pos ? man(n.pos) : ""}</span>
+            <span>${n.avg ? n.avg.toFixed(1) : "–"}</span><span>${zone(n)}</span><span class="${cls(n.pnl)}">${won(n.pnl)}</span></div>`; }).join("")}
+        </div>
+        <div id="dvCost"></div>
+        ${ez(`투자자별로 선물을 평균 얼마에 잡았는지 추정한 값입니다. 매수 포지션이면 지수가 평단 위에 있어야, 매도 포지션이면 평단 아래에 있어야 수익입니다. 직전 동시만기 다음 날(${md(c.start)})부터 매일 순매수 계약 수 × 그날 최근월물 종가로 쌓은 <b>추정치</b>라, 그 전에 들고 있던 포지션이나 현물 헤지 목적인지는 반영되지 않습니다. 만기가 지나면 새로 계산을 시작합니다.`)}
+      </div>`;
+    }
+
+    function costLine(el, c) {
+      const rows = c.series, W = Math.max(el.clientWidth || 320, 260), H = 170, pl = 44, pr = 8, pb = 20, pt = 10;
+      const ks = ["fut", "외국인", "개인", "기관"];
+      const vals = rows.flatMap((r) => ks.map((k) => r[k])).filter(isN);
+      const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.06 || 1;
+      const n = rows.length, x = (i) => pl + (n > 1 ? (i * (W - pl - pr)) / (n - 1) : 0), y = (v) => pt + ((hi + pad - v) * (H - pt - pb)) / (hi - lo + 2 * pad);
+      const pts = (k) => rows.map((r, i) => (isN(r[k]) ? `${x(i).toFixed(1)},${y(r[k]).toFixed(1)}` : "")).filter(Boolean).join(" ");
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+      [hi, (hi + lo) / 2, lo].forEach((t) => (s += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${t.toFixed(0)}</text>`));
+      s += `<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${pts("fut")}"/>`;
+      ["개인", "기관", "외국인"].forEach((k) => (s += `<polyline fill="none" stroke="${C[k]}" stroke-width="${k === "외국인" ? 2 : 1.3}" stroke-dasharray="${k === "외국인" ? "" : "4 3"}" points="${pts(k)}"/>`));
+      rows.forEach((r, i) => { if (i % 15 === (n - 1) % 15) s += `<text x="${x(i)}" y="${H - 5}" text-anchor="${i === n - 1 ? "end" : "middle"}" font-size="10.5" fill="var(--muted)">${md(r.date)}</text>`; });
+      rows.forEach((r, i) => (s += `<rect class="hit" data-i="${i}" x="${x(i) - (W - pl - pr) / n / 2}" y="0" width="${(W - pl - pr) / n}" height="${H}" fill="transparent"/>`));
+      s += "</svg>";
+      el.innerHTML = `<div class="fchart">${s}</div><div class="legend"><span><i style="background:var(--ink);height:2px"></i>선물 종가</span>${["외국인", "개인", "기관"].map((k) => `<span><i style="background:${C[k]};height:2px"></i>${k} 평단</span>`).join("")}</div>`;
+      const svg = el.querySelector("svg");
+      svg.onmousemove = (e) => {
+        const h = e.target.closest(".hit");
+        if (!h) return hideTip();
+        const r = rows[+h.dataset.i];
+        showTip(e, `<b>${r.date}</b><br>선물 ${r.fut.toFixed(2)}<br>${["외국인", "개인", "기관"].map((k) => `${k} 평단 ${isN(r[k]) ? r[k].toFixed(2) : "–"}`).join("<br>")}`);
+      };
+      svg.onmouseleave = hideTip;
     }
 
     function drawFut() {
