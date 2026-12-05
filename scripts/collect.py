@@ -590,6 +590,11 @@ def _leaders():
     return collect_leaders(CTX)
 
 
+def _deriv():
+    from deriv import collect_deriv
+    return collect_deriv(CTX)
+
+
 def _disclosures():
     from disclosures import collect_disclosures
     return collect_disclosures(CTX)
@@ -611,6 +616,7 @@ SECTIONS = {
     "valuechain": _valuechain,
     "themes": _themes,
     "leaders": _leaders,
+    "deriv": _deriv,
     "scan": _scan,
     "scan_ath": _scan_ath,
     "news": collect_news,

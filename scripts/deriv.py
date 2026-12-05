@@ -1,0 +1,168 @@
+"""파생 수급 (테스트 화면 /test/ 전용 섹션 'deriv')
+
+KRX 정보데이터시스템(로그인 세션, 기존 수급 섹션과 같은 계정)에서
+  - 코스피200 선물 투자자별 순매수 (일별, 억원)      MDCSTAT13102
+  - 코스피 프로그램 매매 차익·비차익 순매수 (일별, 억원) MDCSTAT02601 (하루씩 조회)
+  - 코스피200 선물 베이시스 (최근월물, 일별)          MDCSTAT13401
+을 받고, 다음 옵션 만기일(매월 둘째 목요일, 3·6·9·12월은 동시만기)을 계산한다.
+당일 데이터는 장 마감 후 확정 전이면 0으로 오므로 전부 0인 날은 뺀다.
+"""
+from __future__ import annotations
+
+import os
+from datetime import date, timedelta
+
+from collect import log, now_kst
+
+URL = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
+HDR = {"Referer": "https://data.krx.co.kr/contents/MDC/MDI/mdiLoader/index.cmd", "User-Agent": "Mozilla/5.0"}
+EOK = 1e8
+N = 20  # 화면에 보여줄 거래일 수
+
+
+def _num(s) -> float | None:
+    s = str(s).replace(",", "").strip()
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _session():
+    from pykrx.website.comm.auth import build_krx_session
+    kid, kpw = os.getenv("KRX_ID"), os.getenv("KRX_PW")
+    if not (kid and kpw):
+        raise RuntimeError("KRX_ID/KRX_PW 미설정")
+    return build_krx_session(kid, kpw)
+
+
+def _post(s, bld: str, **p) -> list[dict]:
+    r = s.post(URL, data={"bld": f"dbms/MDC/STAT/standard/{bld}", **p}, headers=HDR, timeout=20)
+    r.raise_for_status()
+    return r.json().get("output", [])
+
+
+def _futures_flow(s, d0: str, d1: str) -> list[dict]:
+    rows = _post(s, "MDCSTAT13102", strtDd=d0, endDd=d1, prodId="KR___FUK2I", isuCd="KR___FUK2I",
+                 inqTpCd="2", prtType="AMT", prtCheck="SUN", aggBasTpCd="", isuOpt="ALL", money="1", share="1")
+    out = []
+    for x in rows:
+        v = {k: _num(x.get(c)) for k, c in (("외국인", "A12"), ("개인", "A09"), ("기관", "A07"), ("기타법인", "A08"))}
+        if not any(v.values()):
+            continue  # 아직 확정 안 된 날
+        out.append({"date": x["TRD_DD"].replace("/", "-"), **{k: round(val / EOK) for k, val in v.items()}})
+    return sorted(out, key=lambda r: r["date"])
+
+
+def _program(s, day: str) -> dict | None:
+    rows = _post(s, "MDCSTAT02601", strtDd=day, endDd=day, mktId="STK", money="1", share="1")
+    v = {x["ITM_TP_NM"]: _num(x.get("NETBID_TRDVAL")) for x in rows}
+    if not any(v.get(k) for k in ("차익", "비차익")):
+        return None
+    return {"차익": round(v.get("차익", 0) / EOK), "비차익": round(v.get("비차익", 0) / EOK), "전체": round(v.get("전체", 0) / EOK)}
+
+
+def _basis(s, d0: str, d1: str) -> dict[str, dict]:
+    """날짜별 최근월물(가장 가까운 만기 중 거래된 것) 베이시스."""
+    best: dict[str, tuple] = {}
+    for x in _post(s, "MDCSTAT13401", strtDd=d0, endDd=d1, prodId="KRDRVFUK2I"):
+        fut, spot = _num(x.get("TDD_CLSPRC")), _num(x.get("SPOT_PRC"))
+        if not fut or not spot:
+            continue
+        ym = x["ISU_NM"].split()[-1]
+        d = x["TRD_DD"].replace("/", "-")
+        if d not in best or ym < best[d][0]:
+            best[d] = (ym, {"name": x["ISU_NM"], "fut": fut, "spot": spot,
+                            "basis": _num(x.get("MKT_BASIS")), "theory": _num(x.get("THRY_BASIS"))})
+    return {d: v for d, (_, v) in best.items()}
+
+
+def _second_thu(y: int, m: int) -> date:
+    d = date(y, m, 1)
+    d += timedelta(days=(3 - d.weekday()) % 7)  # 첫 목요일
+    return d + timedelta(days=7)
+
+
+def next_expiry(today: date) -> dict:
+    """다음 옵션 만기일(매월 둘째 목요일). 3·6·9·12월은 선물·옵션 동시만기. 휴장일 이동은 반영하지 않음."""
+    y, m = today.year, today.month
+    e = _second_thu(y, m)
+    if e < today:
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        e = _second_thu(y, m)
+    quad = e.month in (3, 6, 9, 12)
+    q = e
+    while q.month not in (3, 6, 9, 12):
+        q = _second_thu(q.year + (q.month == 12), q.month % 12 + 1)
+    return {"date": e.isoformat(), "dday": (e - today).days, "quad": quad, "next_quad": q.isoformat(),
+            "next_quad_dday": (q - today).days}
+
+
+def _streak(vals: list[float]) -> int:
+    """마지막 날부터 같은 방향(+/-)이 며칠 이어졌는지. 순매수면 +, 순매도면 -."""
+    n, sign = 0, 0
+    for v in reversed(vals):
+        sv = (v > 0) - (v < 0)
+        if not sv or (sign and sv != sign):
+            break
+        sign, n = sv, n + 1
+    return n * sign
+
+
+def collect_deriv(ctx: dict | None = None) -> dict:
+    s = _session()
+    today = now_kst().date()
+    d1 = today.strftime("%Y%m%d")
+    d0 = (today - timedelta(days=45)).strftime("%Y%m%d")
+
+    fut = _futures_flow(s, d0, d1)[-N:]
+    if len(fut) < 5:
+        raise RuntimeError(f"선물 투자자 데이터 부족({len(fut)})")
+    days = [r["date"] for r in fut]
+
+    prog = []
+    for d in days:
+        try:
+            p = _program(s, d.replace("-", ""))
+        except Exception as e:
+            log("프로그램 매매 실패", d, e)
+            p = None
+        if p:
+            prog.append({"date": d, **p})
+
+    bs = _basis(s, days[0].replace("-", ""), days[-1].replace("-", ""))
+    basis = [{"date": d, **bs[d]} for d in days if d in bs]
+    for r in fut:  # 차트 툴팁용 코스피200
+        if r["date"] in bs:
+            r["k200"] = bs[r["date"]]["spot"]
+
+    fv = [r["외국인"] for r in fut]
+    summary = {
+        "for_today": fv[-1], "for_streak": _streak(fv),
+        "for_5d": sum(fv[-5:]), "for_20d": sum(fv),
+        "prog_today": prog[-1] if prog else None,
+        "prog_bi_5d": sum(r["비차익"] for r in prog[-5:]) if prog else None,
+        "basis_today": basis[-1] if basis else None,
+    }
+    exp = next_expiry(today)
+
+    # 한 줄 판정 (참고용 문구)
+    chips = []
+    st = summary["for_streak"]
+    if abs(st) >= 2:
+        chips.append({"tone": "up" if st > 0 else "down", "text": f"외국인 선물 {abs(st)}일 연속 순{'매수' if st > 0 else '매도'}"})
+    else:
+        chips.append({"tone": "up" if fv[-1] > 0 else "down", "text": f"외국인 선물 순{'매수' if fv[-1] > 0 else '매도'} 전환"})
+    if prog:
+        bi = prog[-1]["비차익"]
+        if abs(bi) >= 3000:
+            chips.append({"tone": "up" if bi > 0 else "down", "text": f"비차익 대량 순{'매수' if bi > 0 else '매도'} — 대형주 {'지지' if bi > 0 else '압박'}"})
+    b = summary["basis_today"]
+    if b and b["basis"] is not None and b["basis"] < 0:
+        chips.append({"tone": "down", "text": "백워데이션 — 차익 매도 주의"})
+    if exp["dday"] <= 7:
+        chips.append({"tone": "warn", "text": f"{'동시만기' if exp['quad'] else '옵션 만기'} D-{exp['dday']}" if exp["dday"] else "오늘 만기"})
+
+    log(f"파생 수급: {days[0]}~{days[-1]} {len(fut)}일, 프로그램 {len(prog)}일, 베이시스 {len(basis)}일")
+    return {"updated": now_kst().strftime("%Y-%m-%d %H:%M"), "asof": days[-1],
+            "fut": fut, "prog": prog, "basis": basis, "summary": summary, "expiry": exp, "chips": chips}

@@ -1,0 +1,25 @@
+/*! Daily Market View · 2026.12 — 파생 수급 (테스트) */
+#dvBox { display: grid; gap: 14px; }
+.dv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dv-chip { font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); color: var(--ink-2); }
+.dv-chip.up { background: var(--up-soft); border-color: transparent; color: var(--up); }
+.dv-chip.down { background: var(--down-soft); border-color: transparent; color: var(--down); }
+.dv-chip.warn { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.dv-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+.dv-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: -4px 0 10px; }
+.dv-kpi > div { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.dv-kpi span { font-size: 11px; color: var(--muted); }
+.dv-kpi b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.dv-ez { margin: 10px 0 0; padding: 9px 12px; background: var(--bg-2); border-radius: 9px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.dv-ez b { color: var(--accent); margin-right: 4px; }
+.dv-exp { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+.dv-exp div { display: flex; flex-direction: column; gap: 2px; }
+.dv-exp b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.dv-exp span { font-size: 12px; color: var(--muted); }
+.dv-exp em { font-style: normal; font-size: 18px; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dv-exp em.hot { color: var(--accent); }
+.dv-sub { font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
+.dv-grid .ft { gap: 6px; }
+.dv-grid .ft > div { min-width: 0; padding: 8px 10px; }
+.dv-grid .ft .v { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .dv-grid .ft .v { font-size: 15px; } }

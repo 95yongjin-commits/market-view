@@ -32,6 +32,8 @@
   panes.home.appendChild(sec("sec-cal"));
 
   panes.mkt.append(sec("sec-index"), sec("sec-macro"), sec("sec-flow"));
+  // 파생 수급(테스트 화면 /test/ 에만 있는 섹션): 있을 때만 국내 수급 아래에
+  if (sec("sec-deriv")) panes.mkt.append(sec("sec-deriv"));
 
   // 섹터·종목 / 뉴스·공시: 위쪽 버튼으로 한 섹션씩
   const SUBS = {

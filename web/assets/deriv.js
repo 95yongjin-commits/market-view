@@ -1,0 +1,147 @@
+/*! Daily Market View · 2026.12 */
+/* 파생 수급(테스트): 한 줄 판정 · 코스피200 선물 투자자별 순매수 · 프로그램 매매 · 베이시스 · 만기 일정 */
+(function () {
+  "use strict";
+  function start() {
+    const { $, esc, isN, cls, seg, showTip, hideTip, staleBadge, WD } = window.MV;
+    const box = $("#dvBox");
+    if (!box) return;
+    let D = null, inv = "외국인";
+    const C = { 외국인: "var(--c-for)", 개인: "var(--c-ind)", 기관: "var(--c-ins)" };
+
+    const eok = (v) => (isN(v) ? (v > 0 ? "+" : "") + Math.round(v).toLocaleString("en-US") : "–");
+    const sp = (v, u = "억") => `<span class="${cls(v)}">${eok(v)}${isN(v) ? u : ""}</span>`;
+    const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+    const ez = (t) => `<p class="dv-ez"><b>쉽게 말하면</b> ${t}</p>`;
+
+    fetch(`data/deriv.json?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+      D = d;
+      if (!D || !D.fut) { box.innerHTML = `<div class="err">파생 수급 데이터를 불러오지 못했습니다.</div>`; return; }
+      $("#asof-dv").innerHTML = `KRX ${esc(D.asof)} 장마감 기준 · 단위 억원` + staleBadge("deriv");
+      render();
+    });
+
+    function render() {
+      const S = D.summary, E = D.expiry, b = S.basis_today, p = S.prog_today;
+      const last = D.fut[D.fut.length - 1];
+      const ed = new Date(E.date + "T00:00:00");
+      box.innerHTML = `
+        <div class="dv-chips">${D.chips.map((c) => `<span class="dv-chip ${c.tone}">${esc(c.text)}</span>`).join("")}</div>
+        <div class="dv-grid">
+          <div class="card">
+            <div class="card-h"><h3>코스피200 선물 · 투자자별 순매수</h3><div class="seg sm" id="dvInv"></div></div>
+            <div class="ft">${["외국인", "개인", "기관"].map((k) => `<div><span class="k"><i style="background:${C[k]}"></i>${k}</span><span class="v">${sp(last[k], "")}</span></div>`).join("")}</div>
+            <div class="dv-kpi" id="dvKpi"></div>
+            <div id="dvFut"></div>
+            ${ez("외국인이 선물을 며칠째 사거나 팔고 있는지가 핵심입니다. 선물은 지수 전체에 거는 것이라 현물보다 방향이 먼저 드러나는 경우가 많습니다. 다만 현물을 들고 있는 외국인이 헤지로 선물을 팔기도 해서, 순매수가 곧 상승을 뜻하지는 않습니다.")}
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>프로그램 매매 · 코스피</h3></div>
+            <div class="ft">
+              <div><span class="k"><i style="background:var(--accent)"></i>비차익</span><span class="v">${sp(p && p.비차익, "")}</span></div>
+              <div><span class="k"><i style="background:var(--faint)"></i>차익</span><span class="v">${sp(p && p.차익, "")}</span></div>
+              <div><span class="k">5일 비차익</span><span class="v">${sp(S.prog_bi_5d, "")}</span></div>
+            </div>
+            <div id="dvProg"></div>
+            ${ez("비차익은 외국인·기관이 대형주를 바구니로 한꺼번에 사고파는 주문입니다. 대량 매도가 나오면 삼성전자·SK하이닉스 같은 대형주가 함께 밀립니다. 차익은 선물과 현물의 가격 차이를 노린 기계적 매매라 베이시스를 따라 움직입니다.")}
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>베이시스 <span class="muted sm-txt">${esc(b ? b.name : "")}</span></h3></div>
+            <div class="ft">
+              <div><span class="k">선물</span><span class="v">${b ? b.fut.toFixed(2) : "–"}</span></div>
+              <div><span class="k">코스피200</span><span class="v">${b ? b.spot.toFixed(2) : "–"}</span></div>
+              <div><span class="k">베이시스</span><span class="v ${cls(b && b.basis)}">${b && isN(b.basis) ? (b.basis > 0 ? "+" : "") + b.basis.toFixed(2) : "–"}</span></div>
+            </div>
+            <div id="dvBasis"></div>
+            ${ez("베이시스 = 선물값 − 현물값입니다. 플러스(콘탱고)면 정상이고, 마이너스(백워데이션)로 떨어지면 '현물 팔고 선물 사는' 차익 매도가 나오기 쉬워 지수에 부담이 됩니다. 점선은 금리 등을 반영한 이론 베이시스입니다.")}
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>만기 일정</h3></div>
+            <div class="dv-exp">
+              <div><b>${md(E.date)}(${WD[ed.getDay()]})</b><span>${E.quad ? "선물·옵션 동시만기" : "옵션 만기"}</span></div>
+              <em class="${E.dday <= 5 ? "hot" : ""}">${E.dday === 0 ? "오늘" : "D-" + E.dday}</em>
+            </div>
+            ${E.quad ? "" : `<p class="dv-sub">다음 동시만기 ${md(E.next_quad)} · D-${E.next_quad_dday}</p>`}
+            ${ez("옵션은 매월 둘째 목요일, 선물은 3·6·9·12월 둘째 목요일에 만기가 돌아옵니다. 만기일에는 쌓여 있던 차익 물량이 장 마감 동시호가에 한꺼번에 정리되면서 막판 변동성이 커질 수 있습니다. 휴장일과 겹치면 하루 앞당겨집니다.")}
+          </div>
+        </div>
+        <p class="hint">자료: 한국거래소(KRX) 장마감 확정치. 판정 문구는 지표를 기계적으로 읽은 참고용이며 매수·매도 권유가 아닙니다.</p>`;
+      seg($("#dvInv"), ["외국인", "개인", "기관"].map((k) => ({ k, l: k })), inv, (v) => { inv = v; drawFut(); });
+      drawFut();
+      bars($("#dvProg"), D.prog, [["비차익", "var(--accent)"], ["차익", "var(--faint)"]], false);
+      basisLine($("#dvBasis"), D.basis);
+    }
+
+    function drawFut() {
+      const v = D.fut.map((r) => r[inv]);
+      const st = (() => { let n = 0, s = 0; for (const x of v.slice().reverse()) { const g = Math.sign(x); if (!g || (s && g !== s)) break; s = g; n++; } return n * s; })();
+      const sum = (a) => a.reduce((x, y) => x + y, 0);
+      $("#dvKpi").innerHTML = `
+        <div><span>연속</span><b class="${cls(st)}">${st ? `${Math.abs(st)}일 순${st > 0 ? "매수" : "매도"}` : "–"}</b></div>
+        <div><span>5일 누적</span><b>${sp(sum(v.slice(-5)))}</b></div>
+        <div><span>${v.length}일 누적</span><b>${sp(sum(v))}</b></div>`;
+      bars($("#dvFut"), D.fut, [[inv, C[inv]]], true);
+    }
+
+    // 막대(+/-) 차트. cum=true면 누적선을 함께 그린다.
+    function bars(el, rows, ser, cum) {
+      const W = Math.max(el.clientWidth || 320, 260), H = 160, pl = 46, pr = cum ? 46 : 6, pb = 20, pt = 8;
+      const mx = Math.max(1, ...rows.flatMap((r) => ser.map(([k]) => Math.abs(r[k] || 0))));
+      const y0 = pt + (H - pt - pb) / 2, sc = (H - pt - pb) / 2 / mx;
+      const n = rows.length || 1, gw = (W - pl - pr) / n, bw = Math.max(2, Math.min(12, (gw - 3) / ser.length));
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+      s += `<line x1="${pl}" x2="${W - pr}" y1="${y0}" y2="${y0}" stroke="var(--line-2)"/>`;
+      [mx, -mx].forEach((t) => (s += `<text x="${pl - 6}" y="${y0 - t * sc + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${eok(t)}</text>`));
+      rows.forEach((r, i) => {
+        const gx = pl + i * gw + (gw - bw * ser.length) / 2;
+        ser.forEach(([k, c], j) => {
+          const v = r[k] || 0, h = Math.abs(v) * sc;
+          const col = ser.length === 1 ? (v >= 0 ? "var(--up)" : "var(--down)") : c;
+          s += `<rect x="${(gx + j * bw).toFixed(1)}" y="${(v >= 0 ? y0 - h : y0).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${Math.max(h, 0.5).toFixed(1)}" fill="${col}" rx="1"/>`;
+        });
+        s += `<rect class="hit" data-i="${i}" x="${pl + i * gw}" y="0" width="${gw}" height="${H}" fill="transparent"/>`;
+        if (i % 5 === (n - 1) % 5) s += `<text x="${pl + i * gw + gw / 2}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${md(r.date)}</text>`;
+      });
+      let acc = [];
+      if (cum) {
+        const k = ser[0][0];
+        let a = 0; acc = rows.map((r) => (a += r[k] || 0));
+        const cm = Math.max(1, ...acc.map(Math.abs)), cs = (H - pt - pb) / 2 / cm;
+        s += `<polyline fill="none" stroke="var(--ink-2)" stroke-width="1.6" points="${acc.map((v, i) => `${(pl + i * gw + gw / 2).toFixed(1)},${(y0 - v * cs).toFixed(1)}`).join(" ")}"/>`;
+        [cm, -cm].forEach((t) => (s += `<text x="${W - pr + 6}" y="${y0 - t * cs + 4}" font-size="10.5" fill="var(--muted)">${eok(t)}</text>`));
+      }
+      s += "</svg>";
+      el.innerHTML = `<div class="fchart">${s}</div><div class="legend">${ser.map(([k, c]) => `<span><i style="background:${ser.length === 1 ? "var(--up)" : c}"></i>${k}${ser.length === 1 ? " 일별" : ""}</span>`).join("")}${cum ? `<span><i style="background:var(--ink-2);height:2px"></i>누적</span>` : ""}<span>최근 ${n}거래일</span></div>`;
+      const svg = el.querySelector("svg");
+      svg.onmousemove = (e) => {
+        const h = e.target.closest(".hit");
+        if (!h) return hideTip();
+        const i = +h.dataset.i, r = rows[i];
+        showTip(e, `<b>${r.date}</b><br>${ser.map(([k]) => `${k} ${sp(r[k])}`).join("<br>")}${cum ? `<br>누적 ${sp(acc[i])}` : ""}${isN(r.k200) ? `<br>코스피200 ${r.k200.toFixed(2)}` : ""}`);
+      };
+      svg.onmouseleave = hideTip;
+    }
+
+    function basisLine(el, rows) {
+      const W = Math.max(el.clientWidth || 320, 260), H = 130, pl = 40, pr = 6, pb = 20, pt = 8;
+      const vals = rows.flatMap((r) => [r.basis, r.theory]).filter(isN);
+      if (!vals.length) { el.innerHTML = ""; return; }
+      let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+      if (hi - lo < 1) hi += 0.5, lo -= 0.5;
+      const n = rows.length, x = (i) => pl + (n > 1 ? (i * (W - pl - pr)) / (n - 1) : 0), y = (v) => pt + ((hi - v) * (H - pt - pb)) / (hi - lo);
+      const line = (k) => rows.map((r, i) => (isN(r[k]) ? `${x(i).toFixed(1)},${y(r[k]).toFixed(1)}` : "")).filter(Boolean).join(" ");
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+      s += `<line x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line-2)"/>`;
+      [hi, 0, lo].forEach((t) => (s += `<text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${t.toFixed(1)}</text>`));
+      s += `<polyline fill="none" stroke="var(--muted)" stroke-dasharray="3 3" stroke-width="1.2" points="${line("theory")}"/>`;
+      s += `<polyline fill="none" stroke="var(--accent)" stroke-width="1.8" points="${line("basis")}"/>`;
+      rows.forEach((r, i) => { if (i % 5 === (n - 1) % 5) s += `<text x="${x(i)}" y="${H - 5}" text-anchor="${i === n - 1 ? "end" : "middle"}" font-size="10.5" fill="var(--muted)">${md(r.date)}</text>`; });
+      s += "</svg>";
+      el.innerHTML = `<div class="fchart">${s}</div><div class="legend"><span><i style="background:var(--accent);height:2px"></i>시장 베이시스</span><span><i style="background:var(--muted);height:2px"></i>이론 베이시스</span></div>`;
+    }
+
+    let rz;
+    addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => D && render(), 150); });
+  }
+  if (window.MV) start(); else document.addEventListener("mv:ready", start, { once: true });
+})();
