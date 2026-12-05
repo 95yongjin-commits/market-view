@@ -36,3 +36,11 @@
 .dv-tr > span:first-child { text-align: left; display: flex; align-items: center; gap: 6px; }
 .dv-tr i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .dv-tr.th { font-size: 10.5px; color: var(--muted); }
+.dv-wide { grid-column: 1 / -1; }
+.dv-mp { max-width: 860px; }
+.dv-check { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.dv-check > b { font-size: 13px; display: block; margin-bottom: 8px; }
+.dv-check .dv-kpi { margin: 0 0 6px; }
+.dv-check p { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); margin: 4px 0 6px; }
+.dv-check summary { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 0; }
+.dv-tr.dv-of { grid-template-columns: 1.6fr 1fr 1fr; }

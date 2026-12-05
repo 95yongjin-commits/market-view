@@ -5,6 +5,8 @@ KRX 정보데이터시스템(로그인 세션, 기존 수급 섹션과 같은 �
   - 코스피 프로그램 매매 차익·비차익 순매수 (일별, 억원) MDCSTAT02601 (하루씩 조회)
   - 코스피200 선물 베이시스 (최근월물, 일별)          MDCSTAT13401
   - 투자자별 선물 '추정 평단' (직전 동시만기 다음 날부터 일별 순매수 계약 × 최근월물 종가로 평균단가 누적)
+  - 옵션 맥스페인 (최근월물 행사가별 미결제약정 → 옵션 매수자 손실이 가장 큰 지수) + 지난 만기 검증
+  - 투자자별 콜·풋 순매수 (억원)
 을 받고, 다음 옵션 만기일(매월 둘째 목요일, 3·6·9·12월은 동시만기)을 계산한다.
 당일 데이터는 장 마감 후 확정 전이면 0으로 오므로 전부 0인 날은 뺀다.
 """
@@ -138,6 +140,112 @@ def _avg_cost(days: list[str], qty: dict, px: dict) -> dict:
     return {"series": series, "now": now, "price": last}
 
 
+def _chain(s, day: str) -> tuple[float | None, dict[str, dict]]:
+    """그날 코스피200 옵션(정규 월물, 주간 세션) 행사가별 미결제약정. → (코스피200, {월물: {strike: [콜OI, 풋OI]}})"""
+    rows = _post(s, "MDCSTAT12501", trdDd=day, prodId="KRDRVOPK2I", mktTpCd="T", rghtTpCd="T")
+    spot, ch = None, {}
+    for x in rows:
+        nm = x.get("ISU_NM", "")
+        if "(주간)" not in nm:
+            continue
+        parts = nm.replace("(주간)", "").split()
+        if len(parts) < 4 or parts[1] not in ("C", "P"):
+            continue
+        ym, k, oi = parts[2], _num(parts[3]), _num(x.get("ACC_OPNINT_QTY")) or 0
+        spot = spot or _num(x.get("SPOT_PRC"))
+        if k is None:
+            continue
+        ch.setdefault(ym, {}).setdefault(k, [0, 0])[0 if parts[1] == "C" else 1] += oi
+    return spot, ch
+
+
+def max_pain(strikes: dict) -> float | None:
+    """만기 지수가 S일 때 옵션 매수자가 받을 돈의 합이 가장 작은 S (행사가 중에서)."""
+    ks = sorted(k for k, (c, p) in strikes.items() if c or p)
+    if not ks:
+        return None
+    pay = lambda S: sum(c * max(S - k, 0) + p * max(k - S, 0) for k, (c, p) in strikes.items())
+    return min(ks, key=pay)
+
+
+def _prev_day(s, d: date, tries: int = 6) -> tuple[date, float | None, dict] | None:
+    """d 이전 거래일(데이터가 있는 날)의 옵션 체인."""
+    for i in range(1, tries + 1):
+        dd = d - timedelta(days=i)
+        if dd.weekday() >= 5:
+            continue
+        spot, ch = _chain(s, dd.strftime("%Y%m%d"))
+        if ch:
+            return dd, spot, ch
+    return None
+
+
+def _expiry_spot(s, e: date) -> tuple[date, float | None]:
+    """만기일(휴장이면 하루씩 앞당김) 코스피200 종가 = 최종결제가 기준."""
+    for i in range(0, 4):
+        dd = e - timedelta(days=i)
+        if dd.weekday() >= 5:
+            continue
+        rows = _post(s, "MDCSTAT13401", strtDd=dd.strftime("%Y%m%d"), endDd=dd.strftime("%Y%m%d"), prodId="KRDRVFUK2I")
+        sp = next((_num(x.get("SPOT_PRC")) for x in rows if _num(x.get("SPOT_PRC"))), None)
+        if sp:
+            return dd, sp
+    return e, None
+
+
+def collect_maxpain(s, today: date, last_day: str) -> dict:
+    spot, ch = _chain(s, last_day.replace("-", ""))
+    exp = next_expiry(today)
+    ym = exp["date"][:7].replace("-", "")
+    strikes = ch.get(ym) or {}
+    mp = max_pain(strikes)
+    rng = [k for k in sorted(strikes) if spot and abs(k / spot - 1) <= 0.12 and (strikes[k][0] or strikes[k][1])]
+    out = {"asof": last_day, "month": ym, "expiry": exp["date"], "spot": spot, "max_pain": mp,
+           "gap": round((spot / mp - 1) * 100, 2) if spot and mp else None,
+           "oi": [{"k": k, "c": int(strikes[k][0]), "p": int(strikes[k][1])} for k in rng],
+           "call_oi": int(sum(c for c, _ in strikes.values())), "put_oi": int(sum(p for _, p in strikes.values()))}
+    # 지난 만기 검증: 만기 전날 미결제약정으로 구한 맥스페인 vs 만기일 코스피200 종가
+    hist, y, m = [], today.year, today.month
+    for _ in range(14):
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        e = _second_thu(y, m)
+        if e >= today:
+            continue
+        try:
+            pd_ = _prev_day(s, e)
+            if not pd_:
+                continue
+            d0, sp0, ch0 = pd_
+            mp0 = max_pain(ch0.get(f"{y}{m:02d}") or {})
+            ed_, fin = _expiry_spot(s, e)
+            if mp0 and fin and sp0:
+                hist.append({"month": f"{y}-{m:02d}", "expiry": ed_.isoformat(), "max_pain": mp0, "before": sp0, "final": fin,
+                             "gap": round((fin / mp0 - 1) * 100, 2),
+                             "toward": abs(fin - mp0) < abs(sp0 - mp0)})  # 전날보다 맥스페인 쪽으로 갔나
+        except Exception as ex:
+            log("맥스페인 검증 실패", y, m, ex)
+        if len(hist) >= 12:
+            break
+    out["hist"] = hist
+    if hist:
+        g = [abs(h["gap"]) for h in hist]
+        out["stat"] = {"n": len(hist), "in1": sum(x <= 1 for x in g), "in2": sum(x <= 2 for x in g),
+                       "avg": round(sum(g) / len(g), 2), "toward": sum(h["toward"] for h in hist)}
+    return out
+
+
+def _option_flow(s, d0: str, d1: str) -> dict:
+    """투자자별 콜·풋 순매수(억원), 일별."""
+    out = {}
+    for opt in ("C", "P"):
+        for x in _post(s, "MDCSTAT13102", strtDd=d0, endDd=d1, prodId="KR___OPK2I", isuCd="KR___OPK2I", inqTpCd="2",
+                       prtType="AMT", prtCheck="SUN", aggBasTpCd="", isuOpt=opt, money="1", share="1"):
+            v = {k: _num(x.get(c)) or 0 for k, c in (("외국인", "A12"), ("개인", "A09"), ("기관", "A07"))}
+            if any(v.values()):
+                out.setdefault(x["TRD_DD"].replace("/", "-"), {})[opt] = {k: round(val / EOK, 1) for k, val in v.items()}
+    return out
+
+
 def _second_thu(y: int, m: int) -> date:
     d = date(y, m, 1)
     d += timedelta(days=(3 - d.weekday()) % 7)  # 첫 목요일
@@ -234,6 +342,15 @@ def collect_deriv(ctx: dict | None = None) -> dict:
     if exp["dday"] <= 7:
         chips.append({"tone": "warn", "text": f"{'동시만기' if exp['quad'] else '옵션 만기'} D-{exp['dday']}" if exp["dday"] else "오늘 만기"})
 
+    mp = None
+    try:
+        mp = collect_maxpain(s, today, days[-1])
+        of = _option_flow(s, days[-5].replace("-", ""), d1)
+        mp["flow5"] = {o: {k: round(sum(of[d].get(o, {}).get(k, 0) for d in of), 1) for k in INV} for o in ("C", "P")}
+        mp["flow1"] = of.get(days[-1])
+    except Exception as e:
+        log("맥스페인 실패", e)
+
     log(f"파생 수급: {days[0]}~{days[-1]} {len(fut)}일, 프로그램 {len(prog)}일, 베이시스 {len(basis)}일")
     return {"updated": now_kst().strftime("%Y-%m-%d %H:%M"), "asof": days[-1],
-            "fut": fut, "prog": prog, "basis": basis, "summary": summary, "expiry": exp, "chips": chips, "cost": cost}
+            "fut": fut, "prog": prog, "basis": basis, "summary": summary, "expiry": exp, "chips": chips, "cost": cost, "maxpain": mp}

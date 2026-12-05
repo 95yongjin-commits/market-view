@@ -66,12 +66,14 @@
             ${ez("옵션은 매월 둘째 목요일, 선물은 3·6·9·12월 둘째 목요일에 만기가 돌아옵니다. 만기일에는 쌓여 있던 차익 물량이 장 마감 동시호가에 한꺼번에 정리되면서 막판 변동성이 커질 수 있습니다. 휴장일과 겹치면 하루 앞당겨집니다.")}
           </div>
         </div>
+        ${mpCard()}
         <p class="hint">자료: 한국거래소(KRX) 장마감 확정치. 판정 문구는 지표를 기계적으로 읽은 참고용이며 매수·매도 권유가 아닙니다.</p>`;
       seg($("#dvInv"), ["외국인", "개인", "기관"].map((k) => ({ k, l: k })), inv, (v) => { inv = v; drawFut(); });
       drawFut();
       bars($("#dvProg"), D.prog, [["비차익", "var(--accent)"], ["차익", "var(--faint)"]], false);
       basisLine($("#dvBasis"), D.basis);
       if (D.cost) costLine($("#dvCost"), D.cost);
+      if (D.maxpain && D.maxpain.oi) oiBars($("#dvOi"), D.maxpain);
     }
 
     // 투자자별 선물 추정 평단 (직전 동시만기 다음 날부터 누적)
@@ -99,6 +101,75 @@
         <div id="dvCost"></div>
         ${ez(`투자자별로 선물을 평균 얼마에 잡았는지 추정한 값입니다. 매수 포지션이면 지수가 평단 위에 있어야, 매도 포지션이면 평단 아래에 있어야 수익입니다. 직전 동시만기 다음 날(${md(c.start)})부터 매일 순매수 계약 수 × 그날 최근월물 종가로 쌓은 <b>추정치</b>라, 그 전에 들고 있던 포지션이나 현물 헤지 목적인지는 반영되지 않습니다. 만기가 지나면 새로 계산을 시작합니다.`)}
       </div>`;
+    }
+
+    // 옵션 맥스페인 + 지난 만기 검증 + 투자자별 콜·풋
+    function mpCard() {
+      const m = D.maxpain;
+      if (!m || !m.max_pain) return "";
+      const ed = new Date(m.expiry + "T00:00:00"), st = m.stat, f5 = m.flow5 || {};
+      const e1 = (v) => (isN(v) ? (v > 0 ? "+" : "") + v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : "–");
+      return `<div class="card dv-wide">
+        <div class="card-h"><h3>옵션 맥스페인 <span class="muted sm-txt">${m.month.slice(0, 4)}년 ${+m.month.slice(4)}월물 · 만기 ${md(m.expiry)}(${WD[ed.getDay()]}) · ${md(m.asof)} 미결제약정</span></h3></div>
+        <div class="dv-mp">
+          <div class="dv-cost">
+            <div><span>맥스페인</span><b>${m.max_pain.toFixed(1)}</b></div>
+            <div><span>현재 코스피200</span><b>${m.spot.toFixed(2)}</b><small class="${cls(m.gap)}">맥스페인 대비 ${m.gap > 0 ? "+" : ""}${m.gap.toFixed(2)}%</small></div>
+          </div>
+          <p class="dv-say">만기일 코스피200이 <b>${m.max_pain.toFixed(1)}</b>에서 끝나면 옵션을 산 쪽 전체의 손실이 가장 커집니다. 지금 지수는 그보다 <b>${Math.abs(m.gap).toFixed(1)}% ${m.gap < 0 ? "아래" : "위"}</b>에 있습니다.</p>
+          <div id="dvOi"></div>
+          ${st ? `<div class="dv-check">
+            <b>지난 ${st.n}번 만기로 검증해 보면</b>
+            <div class="dv-kpi">
+              <div><span>±1% 안에서 끝남</span><b>${st.in1}/${st.n}번</b></div>
+              <div><span>±2% 안에서 끝남</span><b>${st.in2}/${st.n}번</b></div>
+              <div><span>전날보다 맥스페인 쪽으로</span><b>${st.toward}/${st.n}번</b></div>
+            </div>
+            <p>만기 전날 미결제약정으로 구한 맥스페인과 만기일 코스피200 종가의 차이는 평균 <b>${st.avg}%</b>였습니다. ${st.in2 <= st.n / 4 ? "최근에는 지수 변동이 커서 '만기에 맥스페인으로 끌려간다'는 얘기가 잘 맞지 않았습니다." : "맥스페인 근처에서 끝난 경우가 적지 않았습니다."}</p>
+            <details><summary>만기별 보기</summary><div class="dv-tbl">
+              <div class="dv-tr th"><span>만기</span><span>맥스페인</span><span>전날</span><span>만기일</span><span>차이</span></div>
+              ${m.hist.map((h) => `<div class="dv-tr"><span>${h.month.slice(2).replace("-", ".")}</span><span>${h.max_pain.toFixed(1)}</span><span>${h.before.toFixed(1)}</span><span>${h.final.toFixed(1)}</span><span class="${cls(h.gap)}">${h.gap > 0 ? "+" : ""}${h.gap.toFixed(1)}%</span></div>`).join("")}
+            </div></details>
+          </div>` : ""}
+          <div class="dv-tbl">
+            <div class="dv-tr th dv-of"><span>최근 5일 옵션 순매수(억원)</span><span>콜</span><span>풋</span></div>
+            ${["외국인", "개인", "기관"].map((k) => `<div class="dv-tr dv-of"><span><i style="background:${C[k]}"></i>${k}</span><span class="${cls(f5.C && f5.C[k])}">${e1(f5.C && f5.C[k])}</span><span class="${cls(f5.P && f5.P[k])}">${e1(f5.P && f5.P[k])}</span></div>`).join("")}
+          </div>
+          ${ez("맥스페인은 행사가마다 쌓인 콜·풋 미결제약정을 보고, 만기일 지수가 어디서 끝나야 옵션을 산 사람들이 가장 많이 잃는지 계산한 값입니다. 옵션은 주로 개인이 사고 외국인·기관이 판다는 통념 때문에 '만기 때 지수가 맥스페인 쪽으로 끌려간다'는 얘기가 나옵니다. 다만 행사가별로 누가 들고 있는지는 공개되지 않아 투자자별로 나눌 수는 없고, 위 검증처럼 실제로 맞는지는 시기마다 다릅니다. 옵션 순매수는 프리미엄(옵션 가격) 기준 금액이라 선물보다 단위가 작습니다.")}
+        </div>
+      </div>`;
+    }
+
+    function oiBars(el, m) {
+      const rows = m.oi, W = Math.max(el.clientWidth || 320, 260), H = 180, pl = 44, pr = 6, pb = 20, pt = 22;
+      const mx = Math.max(1, ...rows.flatMap((r) => [r.c, r.p]));
+      const y0 = pt + (H - pt - pb) / 2, sc = (H - pt - pb) / 2 / mx;
+      const lo = rows[0].k, hi = rows[rows.length - 1].k, x = (k) => pl + ((k - lo) / (hi - lo || 1)) * (W - pl - pr);
+      const bw = Math.max(1.5, (W - pl - pr) / rows.length - 1);
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+      s += `<line x1="${pl}" x2="${W - pr}" y1="${y0}" y2="${y0}" stroke="var(--line-2)"/>`;
+      s += `<text x="${pl - 6}" y="${pt + 8}" text-anchor="end" font-size="10.5" fill="var(--muted)">콜</text><text x="${pl - 6}" y="${H - pb}" text-anchor="end" font-size="10.5" fill="var(--muted)">풋</text>`;
+      rows.forEach((r) => {
+        const cx = x(r.k) - bw / 2;
+        s += `<rect x="${cx.toFixed(1)}" y="${(y0 - r.c * sc).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(r.c * sc, 0.3).toFixed(1)}" fill="var(--up)" opacity=".8"/>`;
+        s += `<rect x="${cx.toFixed(1)}" y="${y0}" width="${bw.toFixed(1)}" height="${Math.max(r.p * sc, 0.3).toFixed(1)}" fill="var(--down)" opacity=".8"/>`;
+        s += `<rect class="hit" data-k="${r.k}" x="${cx - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"/>`;
+      });
+      // 두 세로선 라벨은 맨 위에, 서로 반대쪽으로 (맥스페인이 오른쪽이면 맥스페인 라벨은 선 오른쪽, 현재 라벨은 선 왼쪽)
+      const right = m.max_pain >= m.spot;
+      const vl = (v, c, t, side) => `<line x1="${x(v)}" x2="${x(v)}" y1="${pt - 4}" y2="${H - pb}" stroke="${c}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${x(v) + (side === "start" ? 4 : -4)}" y="${pt - 3}" text-anchor="${side}" font-size="10.5" font-weight="700" fill="${c}">${t}</text>`;
+      s += vl(m.max_pain, "var(--accent)", `맥스페인 ${m.max_pain.toFixed(1)}`, right ? "start" : "end") + vl(m.spot, "var(--ink)", `현재 ${m.spot.toFixed(1)}`, right ? "end" : "start");
+      [lo, hi].forEach((k, i) => (s += `<text x="${x(k)}" y="${H - 5}" text-anchor="${["start", "end"][i]}" font-size="10.5" fill="var(--muted)">${k.toFixed(0)}</text>`));
+      s += "</svg>";
+      el.innerHTML = `<div class="fchart">${s}</div><div class="legend"><span><i style="background:var(--up)"></i>콜 미결제약정</span><span><i style="background:var(--down)"></i>풋 미결제약정</span><span>현재가 ±12% 행사가</span></div>`;
+      const svg = el.querySelector("svg"), by = Object.fromEntries(rows.map((r) => [r.k, r]));
+      svg.onmousemove = (e) => {
+        const h = e.target.closest(".hit");
+        if (!h) return hideTip();
+        const r = by[h.dataset.k];
+        showTip(e, `<b>행사가 ${r.k.toFixed(1)}</b><br>콜 ${r.c.toLocaleString("en-US")}계약<br>풋 ${r.p.toLocaleString("en-US")}계약`);
+      };
+      svg.onmouseleave = hideTip;
     }
 
     function costLine(el, c) {
