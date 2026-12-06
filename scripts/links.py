@@ -104,6 +104,8 @@ def _iso(m: int, d: int) -> str | None:
 def cat_of(t: str) -> str:
     for c, kws in CAT_RULES:
         if any(k in t for k in kws):
+            if c == "macro" and any(k in t for k in ("한국", "韓)", "국내")):
+                return "kmacro"   # 국내 지표
             return c
     return "ind"
 

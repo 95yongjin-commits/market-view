@@ -555,6 +555,7 @@ b.lv-warm, .gd.lv-warm .gd-h b { color: #f5a524; }
 .nt-c.c-ipo { background: var(--accent-soft); color: var(--accent); }
 .nt-c.c-policy { background: var(--up-soft); color: var(--up); }
 .nt-c.c-macro, .nt-c.c-earn { background: var(--down-soft); color: var(--down); }
+.nt-c.c-kmacro { background: var(--bg-2); color: var(--ink); border: 1px solid var(--line-2); }
 .nt-more { margin-top: 10px; font-size: 12.5px; color: var(--accent); font-weight: 700; padding: 0; }
 
 /* ── 왼쪽 고정 사이드바 (넓은 화면) ─────────────────── */
