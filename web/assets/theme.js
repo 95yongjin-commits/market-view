@@ -16,10 +16,11 @@
     fetch(`data/themes.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
       // test:true 테마는 테스트 화면(/test/)에서만 보인다
       // 종목 단위 test:true 도 같은 방식 (테스트 화면에서는 '추가 예정' 표시)
+      // 테마 단위 test_patch(이름·설명 등 바꿔 보기)는 테스트 화면에서만 덮어쓴다
       if (d && d.themes && !/\/test\//.test(location.pathname)) {
         d.themes = d.themes.filter((t) => !t.test);
         d.themes.forEach((t) => { t.stocks = (t.stocks || []).filter((s) => !s.test); });
-      }
+      } else if (d && d.themes) d.themes.forEach((t) => { if (t.test_patch) Object.assign(t, t.test_patch); });
       // 최근에 추가한 테마가 맨 앞 (themes.json은 추가한 순서대로 쌓는다)
       if (d && d.themes) d.themes.reverse();
       DATA = d; renderCards();
