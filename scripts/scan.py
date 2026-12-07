@@ -258,8 +258,8 @@ def collect_themes(ctx: dict) -> dict:
             stt = series_stats(closes.get(ysym.get(s["ticker"], ""), pd.Series(dtype=float)), spark_n=120)
             if stt:
                 s.update({k: stt[k] for k in ("last", "pct", "r1w", "r1m", "r3m", "ytd", "from_hi", "spark", "date")})
-        # 대체 관계(alt)는 지수에서 뺀다
-        mem = [s for s in t["stocks"] if s.get("rel") != "alt" and s["ticker"] in ysym]
+        # 대체 관계(alt)와 테스트 중인 종목(test)은 지수에서 뺀다 (본 사이트 지수가 바뀌지 않게)
+        mem = [s for s in t["stocks"] if s.get("rel") != "alt" and not s.get("test") and s["ticker"] in ysym]
         all_dates = sorted(set().union(*[closes[ysym[s["ticker"]]].index for s in mem if ysym[s["ticker"]] in closes]))
         dates = pd.DatetimeIndex(all_dates)[-253:]
         lines = {

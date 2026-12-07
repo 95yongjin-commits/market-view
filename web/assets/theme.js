@@ -15,7 +15,11 @@
 
     fetch(`data/themes.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
       // test:true 테마는 테스트 화면(/test/)에서만 보인다
-      if (d && d.themes && !/\/test\//.test(location.pathname)) d.themes = d.themes.filter((t) => !t.test);
+      // 종목 단위 test:true 도 같은 방식 (테스트 화면에서는 '추가 예정' 표시)
+      if (d && d.themes && !/\/test\//.test(location.pathname)) {
+        d.themes = d.themes.filter((t) => !t.test);
+        d.themes.forEach((t) => { t.stocks = (t.stocks || []).filter((s) => !s.test); });
+      }
       // 최근에 추가한 테마가 맨 앞 (themes.json은 추가한 순서대로 쌓는다)
       if (d && d.themes) d.themes.reverse();
       DATA = d; renderCards();
@@ -121,7 +125,7 @@
           const g = stF.sort === "group" && s.group !== last ? `<tr class="grp"><td colspan="6">${esc(s.group)}</td></tr>` : "";
           last = s.group;
           const [rl] = REL[s.rel] || ["–"];
-          return `${g}<tr class="row" data-i="${s.i}"><td class="nm"><b>${esc(s.name)}</b><span>${esc(s.ticker)} · ${CC[s.country] || s.country}</span></td>
+          return `${g}<tr class="row" data-i="${s.i}"><td class="nm"><b>${esc(s.name)}${s.test ? ' <em class="th-new">추가 예정</em>' : ""}</b><span>${esc(s.ticker)} · ${CC[s.country] || s.country}</span></td>
             <td><span class="rel r-${s.rel}">${rl}</span></td><td class="why">${esc(s.why)}</td>
             <td class="n ${cls(s.pct)}">${pct(s.pct)}</td><td class="n ${cls(s.r1m)}">${pct(s.r1m)}</td><td class="n ${cls(s.ytd)}">${pct(s.ytd)}</td></tr>`;
         }).join("") + (list.length ? "" : `<tr><td colspan="6" class="empty">해당 조건의 기업이 없습니다.</td></tr>`);
