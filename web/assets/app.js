@@ -264,7 +264,7 @@
   addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
   function initStockControls() {
-    seg($("#stUni"), [{ k: "kr", l: "국내 (WICS)" }, { k: "global", l: "글로벌" }], ST.uni, (k) => { ST.uni = k; renderStocks(); });
+    seg($("#stUni"), [{ k: "kr", l: "국내" }, { k: "global", l: "글로벌" }], ST.uni, (k) => { ST.uni = k; renderStocks(); });
     seg($("#stPer"), PER_GL, ST.per, (k) => { ST.per = k; renderStocks(); });
   }
 
