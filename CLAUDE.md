@@ -31,8 +31,9 @@ PB용 사내 참고 시황 사이트. GitHub Pages(web/) + GitHub Actions 자동
 
 ## 갱신 시각
 - GitHub 자체 예약 실행은 수 시간 지연·누락이 잦다 → 정시 실행은 cron-job.org가 workflow_dispatch로 호출, GitHub cron은 예비.
-- 현재 cron-job.org: 평일 06:20·07:00 update.yml (목표: 07:30까지 데이터 준비, 08시 회의용).
-- 추가 예정(사용자 설정 필요): update 9·11·13시 30분 / 16:10 / 18·23시, disclosures 10·14시 / 18:10, links 30분마다.
+- 현재 cron-job.org(2026-12-08 설정, 모두 평일): update.yml 06:20·07:00 / 09:30·11:30·13:30 / 16:10 / 18:00·23:00, disclosures.yml 10:00·14:00 / 18:10. (목표: 07:30까지 데이터 준비, 08시 회의용)
+- links.yml(추천 영상)은 GitHub 예약만 사용(하루 몇 번, 불규칙) — 사용자가 자주 올리지 않아 그대로 두기로 함(2026-12-08).
+- 화면 ⟳ 문구·맨 아래 시간표는 위 일정 기준. 일정을 바꾸면 index.html·test/index.html 문구도 같이 고친다.
 - cron-job.org에 넣은 GitHub 토큰 만료 2027-11-24 → 만료 전 갱신 안내.
 
 ## 데이터 주의
