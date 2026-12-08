@@ -71,7 +71,8 @@ def us_listing() -> dict[str, dict]:
     return out
 
 
-def download(tickers: list[str], period: str, chunk: int = 250) -> dict[str, pd.Series]:
+def download(tickers: list[str], period: str, chunk: int = 250, halted: set | None = None) -> dict[str, pd.Series]:
+    """종가 시리즈. halted 를 넘기면 최근 10거래일 거래량이 모두 0인 종목(거래정지)을 담아 준다."""
     import yfinance as yf
     out = {}
     for i in range(0, len(tickers), chunk):
@@ -80,7 +81,12 @@ def download(tickers: list[str], period: str, chunk: int = 250) -> dict[str, pd.
                          auto_adjust=True, progress=False, threads=True)
         for t in part:
             try:
-                s = df[t]["Close"] if isinstance(df.columns, pd.MultiIndex) else df["Close"]
+                d = df[t] if isinstance(df.columns, pd.MultiIndex) else df
+                if halted is not None and "Volume" in d:
+                    vol = d["Volume"].dropna()
+                    if len(vol) >= 10 and (vol.iloc[-10:] == 0).all():
+                        halted.add(t)
+                s = d["Close"]
                 s = s.dropna()
                 s.index = pd.to_datetime(s.index).tz_localize(None)
                 if len(s):
@@ -163,8 +169,13 @@ def collect_scan(ctx: dict) -> dict:
 
     ysym = {c: f"{c}.{'KS' if v['market'] == 'KOSPI' else 'KQ'}" for c, v in kr.items()}
     ysym.update({t: t for t in us})
-    closes = download(list(ysym.values()), "2y")
+    halted = set()
+    closes = download(list(ysym.values()), "2y", halted=halted)
     log(f"가격 수신 {len(closes)}/{len(ysym)}")
+    # 거래정지 종목은 가격이 멈춰 있어 '52주 신고가' 등으로 잘못 잡힌다 (2026-12-08 금양) → 제외
+    if halted:
+        closes = {k: v for k, v in closes.items() if k not in halted}
+        log(f"거래정지(10거래일 거래량 0) 제외 {len(halted)}종목: {', '.join(sorted(halted)[:20])}")
 
     # 역사적 신고가 캐시가 없는 종목은 전체 이력(max)을 한 번 받는다
     need = [t for t in ysym if t not in ath_prev and ysym[t] in closes]
