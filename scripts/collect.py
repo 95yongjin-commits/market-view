@@ -651,6 +651,32 @@ def load_prev(prev: str | None, out: Path, name: str):
     return None
 
 
+# KRX 로그인 조회 섹션. KRX는 16시 이후 그날 값을 내고 18시께 수급을 확정한다.
+# 장중·아침 실행은 같은 값을 다시 받을 뿐이라 계정 부담만 늘어난다(2026-12-08 결정) → 이미 받아 둔 값이 있으면 건너뛴다.
+KRX_SECTIONS = {"korea", "short", "stocks_kr", "deriv"}
+
+
+def krx_fresh(sec: dict | None, now: datetime | None = None) -> bool:
+    """직전 KRX 데이터가 지금 받을 수 있는 최신 확정치와 같으면 True(조회 생략).
+    16시 전: 어제 16시 이후에 받았으면 최신 / 16~18시: 항상 새로 받음(잠정치) / 18시 이후: 오늘 18시 이후에 받았으면 최신.
+    직전 실패·기록 없음이면 False → 아침 실행이 저녁 실패분을 자동으로 메운다."""
+    if not sec or not sec.get("ok") or not sec.get("updated"):
+        return False
+    now = now or now_kst()
+    try:
+        upd = datetime.strptime(sec["updated"], "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+    except ValueError:
+        return False
+    hm = now.strftime("%H:%M")
+    if hm < "16:00":
+        need = (now - timedelta(days=1)).replace(hour=16, minute=0, second=0, microsecond=0)
+    elif hm < "18:00":
+        return False
+    else:
+        need = now.replace(hour=18, minute=0, second=0, microsecond=0)
+    return upd >= need
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="web/data")
@@ -684,6 +710,12 @@ def main():
                 if prev:
                     (out / f"{name}.json").write_text(json.dumps(prev, ensure_ascii=False), encoding="utf-8")
             continue
+        if a.prev and not a.only and name in KRX_SECTIONS and krx_fresh(meta["sections"].get(name)):
+            prev = load_prev(a.prev, out, name)
+            if prev:
+                (out / f"{name}.json").write_text(json.dumps(prev, ensure_ascii=False), encoding="utf-8")
+                log(f"· {name}: KRX 확정치 그대로 (직전 갱신 {meta['sections'][name]['updated']}) → 조회 생략")
+                continue
         t0 = time.time()
         try:
             data = fn()
