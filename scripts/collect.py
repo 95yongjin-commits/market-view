@@ -618,7 +618,7 @@ SECTIONS = {
     "valuechain": _valuechain,
     "themes": _themes,
     "leaders": _leaders,
-    "deriv": _deriv,
+    # "deriv": _deriv,   # 2026-12-10 사용자 요청으로 집계 중단 (KRX 라이선스 검토 중)
     "scan": _scan,
     "scan_ath": _scan_ath,
     "news": collect_news,
