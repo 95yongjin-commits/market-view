@@ -190,7 +190,9 @@ BONDS = [
 FX = [
     ("FX_USDKRW", "원/달러"), ("FX_JPYKRW", "원/100엔"),
     ("FX_EURKRW", "원/유로"), ("FX_CNYKRW", "원/위안"),
+    ("FX_BRLKRW", "원/헤알"),
 ]
+FX_TEST = {"FX_BRLKRW"}   # 테스트 화면(/test/)에서만 표시. 본 사이트 공개 시 여기서 빼면 됨 (2026-12-10 사용자 요청)
 
 
 def naver_prices(category: str, code: str, pages: int = 2) -> pd.Series:
@@ -250,7 +252,7 @@ def collect_rates_fx() -> dict:
         try:
             st = series_stats(naver_prices("exchange", code))
             if st:
-                fx.append({"code": code, "name": name, **st})
+                fx.append({"code": code, "name": name, **st, **({"test": True} if code in FX_TEST else {})})
         except Exception as e:
             log("환율 실패", code, e)
     if not bonds and not fx:

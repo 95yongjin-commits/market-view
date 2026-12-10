@@ -122,7 +122,8 @@
     const rowB = (x) => `<tr><td class="nm">${esc(x.name)}</td><td class="v">${x.last.toFixed(3)}</td>
       <td>${span(bp(x.bp1d), x.bp1d)}</td><td>${span(bp(x.bp1w), x.bp1w)}</td><td>${span(bp(x.bp1m), x.bp1m)}</td><td class="sp">${spark(x.spark, 70, 22)}</td></tr>`;
     const cm = g ? Object.fromEntries(g.commodities.map((x) => [x.ticker, x])) : {};
-    const fxRows = (r ? r.fx.map((x) => rowP(x)) : []).concat(["DX-Y.NYB", "JPY=X", "EURUSD=X"].filter((k) => cm[k]).map((k) => rowP(cm[k])));
+    const isTest = /\/test\//.test(location.pathname);  // test 표시 항목은 테스트 화면에서만
+    const fxRows = (r ? r.fx.filter((x) => !x.test || isTest).map((x) => rowP(x)) : []).concat(["DX-Y.NYB", "JPY=X", "EURUSD=X"].filter((k) => cm[k]).map((k) => rowP(cm[k])));
     const bondRows = r ? r.bonds.map(rowB) : [];
     const cmRows = ["CL=F", "BZ=F", "GC=F", "SI=F", "HG=F", "NG=F", "BTC-USD"].filter((k) => cm[k]).map((k) => rowP(cm[k], cm[k].unit));
     const spreads = r && r.spreads.length ? `<div class="spreads">${r.spreads.map((s) => `<span>${esc(s.name)}<b>${s.bp > 0 ? "+" : ""}${s.bp.toFixed(1)}bp</b></span>`).join("")}</div>` : "";
