@@ -1,7 +1,18 @@
 {
- "rev": 4,
- "offset": 353965560,
+ "rev": 5,
+ "offset": 353965561,
  "items": [
+  {
+   "kind": "youtube",
+   "vid": "rRBMmkmXm1I",
+   "url": "https://www.youtube.com/watch?v=rRBMmkmXm1I",
+   "thumb": "https://i.ytimg.com/vi/rRBMmkmXm1I/mqdefault.jpg",
+   "site": "YouTube",
+   "title": "결국 실적에 수렴한다…힘 못쓰던 화장품, 이제 달릴 차례? | 박종대 하나증권 ﻿리서치센터 수석연구위원  [더블 업]",
+   "source": "삼프로TV 3PROTV",
+   "posted": "2026-12-10 17:31",
+   "id": "12-0"
+  },
   {
    "kind": "youtube",
    "vid": "_VFJH1ZI5fg",
