@@ -192,7 +192,7 @@ FX = [
     ("FX_EURKRW", "원/유로"), ("FX_CNYKRW", "원/위안"),
     ("FX_BRLKRW", "원/헤알"),
 ]
-FX_TEST = {"FX_BRLKRW"}   # 테스트 화면(/test/)에서만 표시. 본 사이트 공개 시 여기서 빼면 됨 (2026-12-10 사용자 요청)
+FX_TEST: set[str] = set()   # 테스트 화면(/test/)에서만 보일 환율 코드. 원/헤알은 2026-12-11 본 사이트 공개
 
 
 def naver_prices(category: str, code: str, pages: int = 2) -> pd.Series:
