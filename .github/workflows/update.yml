@@ -9,11 +9,17 @@ on:
     - cron: "0 9 * * 1-5"        # 18:00 KST 수급 확정치
     - cron: "0 14 * * 1-5"       # 23:00 KST 미국장 개장 후
   workflow_dispatch:
+    inputs:
+      retry:
+        description: "배포 후 점검 실패로 자동 재실행된 것인지 (수동 실행 시 그대로 두기)"
+        required: false
+        default: "false"
   push:
     branches: [main]
     paths-ignore: ["store/**", "web/uploads/**"]
 
 permissions:
+  actions: write   # 배포 후 점검 실패 시 update.yml 재실행
   contents: read
   pages: write
   id-token: write
@@ -44,6 +50,15 @@ jobs:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: python scripts/collect.py --out web/data --prev "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data"
+      - name: 배포 전 점검 (빈 파일이 있으면 배포하지 않고 직전 화면 유지)
+        id: pre
+        run: python scripts/sitecheck.py pre web
+      - name: 배포 전 점검 실패 알림
+        if: failure() && steps.pre.outcome == 'failure'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/sitecheck.py alert "⚠️ 마켓 브레이크: 배포 전 점검에서 빈 파일이 발견되어 이번 갱신은 배포하지 않았습니다(직전 화면 유지). ${{ github.workflow }}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -58,3 +73,33 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # ── 배포 후 점검 (2026-12-14 07:00 배포에서 app.js 등이 0바이트로 올라간 일 이후) ──
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: scripts/sitecheck.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: _art
+      - name: 배포 후 점검 (사이트에 빈 파일이 있으면 실패)
+        id: check
+        continue-on-error: true
+        run: |
+          mkdir -p _site && tar -xf _art/artifact.tar -C _site
+          python3 scripts/sitecheck.py post "${{ steps.deployment.outputs.page_url }}" _site
+      - name: 이상 시 전체 갱신 한 번 더 실행
+        if: steps.check.outcome == 'failure' && github.event.inputs.retry != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/update.yml/dispatches" \
+            -d '{"ref":"main","inputs":{"retry":"true"}}'
+      - name: 재실행으로도 안 되면 텔레그램 알림
+        if: failure() || (steps.check.outcome == 'failure' && !(github.event.inputs.retry != 'true'))
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/sitecheck.py alert "⚠️ 마켓 브레이크: 배포 후 사이트 파일이 비어 화면이 깨졌을 수 있습니다. 자동 재배포로도 복구되지 않았습니다. GitHub Actions에서 '데이터 갱신 및 배포'를 수동 실행해 주세요."
