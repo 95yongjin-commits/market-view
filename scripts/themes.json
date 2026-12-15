@@ -803,7 +803,6 @@
   },
   {
    "id": "pay",
-   "test": true,
    "name": "AI 결제 인프라",
    "en": "Agentic Commerce · AI 에이전트 결제 + 스테이블코인 · 지역화폐",
    "tag": "결제 · AI 에이전트·정책 수요",
