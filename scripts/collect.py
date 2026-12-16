@@ -117,6 +117,11 @@ NAVER_FIX = {
     "^IXIC": "https://api.stock.naver.com/index/.IXIC/price",
     "^DJI": "https://api.stock.naver.com/index/.DJI/price",
     "^SOX": "https://api.stock.naver.com/index/.SOX/price",
+    # 2026-12-17: 야후가 아시아 지수 12/16 일봉을 빈칸으로 내줘 하루 전 값이 나오던 문제
+    "^N225": "https://api.stock.naver.com/index/.N225/price",
+    "^TWII": "https://api.stock.naver.com/index/.TWII/price",
+    "000001.SS": "https://api.stock.naver.com/index/.SSEC/price",
+    "^HSI": "https://api.stock.naver.com/index/.HSI/price",
 }
 
 
