@@ -125,7 +125,7 @@ def naver_index_fix(t: str, s: pd.Series, n: int = 10) -> pd.Series:
         r = requests.get(NAVER_FIX[t], params={"page": 1, "pageSize": n}, headers=UA, timeout=10)
         rows = r.json()
         if not isinstance(rows, list) or not rows:
-            return s
+            raise ValueError("빈 응답")
         s = s.copy()
         for x in rows:
             d = pd.Timestamp(str(x["localTradedAt"])[:10])
@@ -138,6 +138,7 @@ def naver_index_fix(t: str, s: pd.Series, n: int = 10) -> pd.Series:
         return s.drop(drop).sort_index()
     except Exception as e:
         log(f"  {t}: 네이버 보완 실패 {e}")
+        CTX.setdefault("idx_check", {})[t] = {"name": IDX_NAME.get(t, t), "error": str(e)[:100]}
         return s
 
 
@@ -169,6 +170,7 @@ INDICES = [
     ("world", "^N225", "닛케이 225"), ("world", "^TWII", "대만 가권"), ("world", "000001.SS", "상해종합"),
     ("world", "^HSI", "항셍"), ("world", "^STOXX50E", "유로스톡스 50"), ("world", "^GDAXI", "독일 DAX"),
 ]
+IDX_NAME = {t: name for _, t, name in INDICES}
 COMMODITIES = [
     ("CL=F", "WTI", "$/bbl"), ("BZ=F", "브렌트", "$/bbl"), ("GC=F", "금", "$/oz"),
     ("SI=F", "은", "$/oz"), ("HG=F", "구리", "$/lb"), ("NG=F", "천연가스", "$/MMBtu"),
@@ -198,6 +200,14 @@ def collect_global() -> dict:
         st = series_stats(closes[t]) if t in closes else None
         return {"ticker": t, "name": name, **extra, **(st or {})} if st else None
 
+    # 점검용: 네이버 대조가 없는 국내·미국 지수(러셀 2000 등)의 최근 일봉 누락일을 대표 지수 날짜와 비교
+    ref = {"kr": "^KS11", "us": "^GSPC"}
+    for grp, t, name in INDICES:
+        if grp in ref and t not in NAVER_FIX and t != "^VIX" and t in closes and ref[grp] in closes:
+            want = [d for d in closes[ref[grp]].index[-10:] if d >= closes[t].index[0]]
+            miss = [f"{d:%m/%d}" for d in want if d not in closes[t].index and d < closes[ref[grp]].index[-1]]
+            if miss:
+                CTX.setdefault("idx_check", {})[t] = {"name": name, "missing": miss}
     indices = {"kr": [], "us": [], "world": []}
     for grp, t, name in INDICES:
         if (row := pack(t, name)):
@@ -720,6 +730,7 @@ def main():
     ap.add_argument("--out", default="web/data")
     ap.add_argument("--prev", default=None, help="직전 배포 data URL (실패 시 대체용)")
     ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--alert", default=None, help="데이터 점검 알림 문구를 쓸 파일 (전체 갱신에서만)")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -772,6 +783,12 @@ def main():
                                       "error": str(e)[:200], "tried": now_kst().strftime("%Y-%m-%d %H:%M")}
             log(f"✗ {name}: {e}")
     meta["updated"] = now_kst().strftime("%Y-%m-%d %H:%M")
+    if not a.only:   # 전체 갱신(update.yml)에서만 점검. 부분 갱신(공시·링크)은 직전 점검 결과를 그대로 둔다
+        from datacheck import run as datacheck
+        datacheck(out, meta, failed, CTX, {
+            "indices": {g: [n for gg, _, n in INDICES if gg == g] for g in ("kr", "us", "world")},
+            "fx": [n for c, n in FX if c not in FX_TEST], "bonds": [n for _, n, _ in BONDS],
+        }, a.alert, log)
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     try:   # 비밀번호 잠금: 데이터를 암호화하고 평문은 지운다. 실패하면 배포하지 않는다(평문 노출 방지).
         from seal import seal_site
