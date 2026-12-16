@@ -91,6 +91,8 @@ def yf_closes(tickers: list[str]) -> dict[str, pd.Series]:
             s = df[t]["Close"] if isinstance(df.columns, pd.MultiIndex) else df["Close"]
             s.index = pd.to_datetime(s.index).tz_localize(None)
             s = s.dropna().copy()
+            if t in NAVER_FIX:
+                s = naver_index_fix(t, s)
             if t in YF_PATCH_LAST:
                 fix = yf_meta_close(t)
                 if fix and (s.empty or fix[0] > s.index[-1]):
@@ -103,7 +105,40 @@ def yf_closes(tickers: list[str]) -> dict[str, pd.Series]:
 
 
 # 야후가 한국 지수의 당일 일봉을 null로 늦게 채우는 경우가 잦아 meta 값으로 보완
-YF_PATCH_LAST = {"^KS11", "^KQ11"}
+# (네이버에 없는 러셀 2000도 마지막 종가만 이 방식으로 보완)
+YF_PATCH_LAST = {"^KS11", "^KQ11", "^RUT"}
+
+# 야후 일봉이 중간 날짜를 비우는 경우(2026-12-15 국내·미국 지수)가 있어
+# 최근 일봉을 네이버 지수 시세로 맞춘다: 빠진 날은 넣고, 값이 다르면 네이버 값으로 교체
+NAVER_FIX = {
+    "^KS11": "https://m.stock.naver.com/api/index/KOSPI/price",
+    "^KQ11": "https://m.stock.naver.com/api/index/KOSDAQ/price",
+    "^GSPC": "https://api.stock.naver.com/index/.INX/price",
+    "^IXIC": "https://api.stock.naver.com/index/.IXIC/price",
+    "^DJI": "https://api.stock.naver.com/index/.DJI/price",
+    "^SOX": "https://api.stock.naver.com/index/.SOX/price",
+}
+
+
+def naver_index_fix(t: str, s: pd.Series, n: int = 10) -> pd.Series:
+    try:
+        r = requests.get(NAVER_FIX[t], params={"page": 1, "pageSize": n}, headers=UA, timeout=10)
+        rows = r.json()
+        if not isinstance(rows, list) or not rows:
+            return s
+        s = s.copy()
+        for x in rows:
+            d = pd.Timestamp(str(x["localTradedAt"])[:10])
+            v = float(str(x["closePrice"]).replace(",", ""))
+            if d not in s.index or abs(float(s.loc[d]) - v) > 0.005:
+                s.loc[d] = v
+        # 네이버 최근 n거래일 범위 안에서 네이버에 없는 날짜(휴장일 잘못 들어온 값)는 제거
+        days = {pd.Timestamp(str(x["localTradedAt"])[:10]) for x in rows}
+        drop = [d for d in s.index if min(days) <= d <= max(days) and d not in days]
+        return s.drop(drop).sort_index()
+    except Exception as e:
+        log(f"  {t}: 네이버 보완 실패 {e}")
+        return s
 
 
 def yf_meta_close(t: str):
@@ -117,7 +152,8 @@ def yf_meta_close(t: str):
         start = int(m["currentTradingPeriod"]["regular"]["start"])
         if start <= ts < end:        # 정규장 진행 중 → 종가 아님
             return None
-        d = datetime.fromtimestamp(ts, KST).date()
+        from zoneinfo import ZoneInfo
+        d = datetime.fromtimestamp(ts, ZoneInfo(m.get("exchangeTimezoneName") or "Asia/Seoul")).date()
         return pd.Timestamp(d), float(m["regularMarketPrice"])
     except Exception:
         return None
