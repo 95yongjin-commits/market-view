@@ -122,6 +122,9 @@ NAVER_FIX = {
     "^TWII": "https://api.stock.naver.com/index/.TWII/price",
     "000001.SS": "https://api.stock.naver.com/index/.SSEC/price",
     "^HSI": "https://api.stock.naver.com/index/.HSI/price",
+    # 2026-12-17: 유럽 지수도 12/16 일봉이 빈칸이라 12/15에 멈춤
+    "^STOXX50E": "https://api.stock.naver.com/index/.STOXX50E/price",
+    "^GDAXI": "https://api.stock.naver.com/index/.GDAXI/price",
 }
 
 
