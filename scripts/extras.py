@@ -14,10 +14,9 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 
-from collect import EOK, KST, col, krx_closed, krx_login, log, now_kst, r2
+from collect import EOK, KST, PartialData, col, krx_closed, krx_login, log, nasdaq_get, now_kst, r2
 
 ET = ZoneInfo("America/New_York")
-NQ = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
 
 # ──────────────────────────────────────────────────────────────────────
 # 1) 주간 일정
@@ -101,11 +100,14 @@ def collect_calendar(ctx: dict) -> dict:
             t, n = item.strip().split(" ", 1)
             names[t.replace("-", ".")] = n
     days = _calendar_range()
-    events, earnings, fails = [], [], 0
+    events, earnings, fails, ok = [], [], 0, 0
     for d in days:
+        if fails >= 4 and not ok:   # 처음부터 연달아 막히면 나머지 날짜는 시도하지 않는다(갱신 시간 절약)
+            fails = len(days) * 2
+            break
         try:
-            j = requests.get("https://api.nasdaq.com/api/calendar/economicevents",
-                             params={"date": d.isoformat()}, headers=NQ, timeout=15).json()
+            j = nasdaq_get("https://api.nasdaq.com/api/calendar/economicevents", {"date": d.isoformat()})
+            ok += 1
             for r in (j.get("data") or {}).get("rows") or []:
                 for c, rx, ko, w in _RULES:
                     if r.get("country") == c and rx.search(r.get("eventName", "").strip()):
@@ -126,8 +128,8 @@ def collect_calendar(ctx: dict) -> dict:
             fails += 1
             log("경제지표 실패", d, e)
         try:
-            j = requests.get("https://api.nasdaq.com/api/calendar/earnings",
-                             params={"date": d.isoformat()}, headers=NQ, timeout=15).json()
+            j = nasdaq_get("https://api.nasdaq.com/api/calendar/earnings", {"date": d.isoformat()})
+            ok += 1
             for r in (j.get("data") or {}).get("rows") or []:
                 sym = r.get("symbol", "")
                 try:
@@ -144,9 +146,9 @@ def collect_calendar(ctx: dict) -> dict:
         except Exception as e:
             fails += 1
             log("실적일정 실패", d, e)
-    if fails >= len(days) * 2:
-        raise RuntimeError("Nasdaq 일정 수신 실패")
-    events += _option_expiries(days)
+    nasdaq_down = fails >= len(days) * 2
+    if not nasdaq_down:
+        events += _option_expiries(days)
     events.sort(key=lambda x: (x["date"], x["kst"] or "99"))
     earnings.sort(key=lambda x: (x["date"], -x["cap_b"]))
     log(f"일정: 지표 {len(events)}건, 실적 {len(earnings)}건")
@@ -156,8 +158,17 @@ def collect_calendar(ctx: dict) -> dict:
         notes = sorted((x for x in man["items"] if x["date"] >= days[0].isoformat()), key=lambda x: x["date"])
     except Exception as e:
         log("수동 일정 읽기 실패", e)
-    return {"days": [d.isoformat() for d in days], "today": now_kst().date().isoformat(),
+    data = {"days": [d.isoformat() for d in days], "today": now_kst().date().isoformat(),
             "events": events, "earnings": earnings, "notes": notes}
+    if nasdaq_down:
+        # Nasdaq이 막혀도 손으로 넣은 일정(store/events.json)은 반영한다. 미국 지표·실적은 직전 값 유지.
+        prev = (ctx.get("load_prev") or (lambda n: None))("calendar") or {}
+        if prev.get("events") is None:
+            raise RuntimeError("Nasdaq 일정 수신 실패")
+        data.update({k: prev.get(k) for k in ("days", "events", "earnings", "updated") if k in prev})
+        data["today"] = now_kst().date().isoformat()
+        raise PartialData("Nasdaq 일정 수신 실패 (수동 일정만 반영)", data)
+    return data
 
 
 # ──────────────────────────────────────────────────────────────────────

@@ -33,6 +33,35 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
                     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 
 
+# Nasdaq API: 2026-12-17 23:30부터 GitHub 서버(클라우드)에서 일반 요청이 응답 없이 막힘(헤더를 바꿔도 동일).
+# 실제 브라우저의 접속 방식(TLS)까지 흉내 내는 curl_cffi 로는 받아진다(2026-12-18 확인).
+# 브라우저 이름·언어 헤더를 직접 넣으면 오히려 막히므로 넣지 않는다.
+def nasdaq_get(url: str, params: dict, timeout: int = 20, tries: int = 2) -> dict:
+    err = None
+    for i in range(tries):
+        try:
+            try:
+                from curl_cffi import requests as cr
+                r = cr.get(url, params=params, impersonate="chrome", timeout=timeout)
+            except ImportError:
+                r = requests.get(url, params=params, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+                                 timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:
+            err = e
+            if i + 1 < tries:
+                time.sleep(3)
+    raise err
+
+
+class PartialData(RuntimeError):
+    """일부만 새로 받은 섹션: 실패로 기록(화면 '이전 데이터' 표시·점검 알림)하되, 파일은 .data 로 쓴다."""
+    def __init__(self, msg: str, data: dict):
+        super().__init__(msg)
+        self.data = data
+
+
 def now_kst() -> datetime:
     return datetime.now(KST)
 
@@ -784,8 +813,8 @@ def main():
         except Exception as e:
             failed.append(name)
             traceback.print_exc()
-            prev = load_prev(a.prev, out, name)
-            if prev and not (out / f"{name}.json").exists():
+            prev = getattr(e, "data", None) or load_prev(a.prev, out, name)
+            if prev and (getattr(e, "data", None) or not (out / f"{name}.json").exists()):
                 (out / f"{name}.json").write_text(json.dumps(prev, ensure_ascii=False), encoding="utf-8")
             meta["sections"][name] = {**meta["sections"].get(name, {}), "ok": False,
                                       "error": str(e)[:200], "tried": now_kst().strftime("%Y-%m-%d %H:%M")}

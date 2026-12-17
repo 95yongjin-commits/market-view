@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from collect import UA, log, now_kst, r2, series_stats
+from collect import UA, log, nasdaq_get, now_kst, r2, series_stats
 
 N_DAYS = 260               # 브라우저로 보내는 거래일 수 (120일선 + 52주 신고가)
 KR_MIN_CAP = 1000          # 억원
@@ -49,9 +49,8 @@ def kr_listing() -> dict[str, dict]:
 
 
 def us_listing() -> dict[str, dict]:
-    j = requests.get("https://api.nasdaq.com/api/screener/stocks",
-                     params={"tableonly": "true", "limit": 10000, "download": "true"},
-                     headers={**UA, "Accept": "application/json"}, timeout=30).json()
+    j = nasdaq_get("https://api.nasdaq.com/api/screener/stocks",
+                   {"tableonly": "true", "limit": 10000, "download": "true"}, timeout=40)
     out = {}
     for x in j["data"]["rows"]:
         sym = x.get("symbol", "").strip()

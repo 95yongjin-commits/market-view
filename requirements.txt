@@ -4,3 +4,4 @@ yfinance
 pykrx
 python-dotenv
 cryptography
+curl_cffi
