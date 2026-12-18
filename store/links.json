@@ -1,7 +1,29 @@
 {
- "rev": 5,
- "offset": 353965561,
+ "rev": 6,
+ "offset": 353965564,
  "items": [
+  {
+   "kind": "youtube",
+   "vid": "1W0pLqlDuNI",
+   "url": "https://www.youtube.com/watch?v=1W0pLqlDuNI",
+   "thumb": "https://i.ytimg.com/vi/1W0pLqlDuNI/mqdefault.jpg",
+   "site": "YouTube",
+   "title": "[Tech Talk 시즌2] 모멘텀 갈증 해소의 뉴스들",
+   "source": "삼성증권",
+   "posted": "2026-12-18 19:19",
+   "id": "19-0"
+  },
+  {
+   "kind": "youtube",
+   "vid": "wtYsma4H_ms",
+   "url": "https://www.youtube.com/watch?v=wtYsma4H_ms",
+   "thumb": "https://i.ytimg.com/vi/wtYsma4H_ms/mqdefault.jpg",
+   "site": "YouTube",
+   "title": "핵폭탄급 기능을 출시해버린 챗GPT... 이제 모두 끝났습니다",
+   "source": "동기부여학과",
+   "posted": "2026-12-18 19:19",
+   "id": "18-0"
+  },
   {
    "kind": "youtube",
    "vid": "rRBMmkmXm1I",
