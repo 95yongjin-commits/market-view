@@ -15,7 +15,7 @@ LABEL = {
     "global": "지수·원자재·해외 섹터", "rates": "금리·환율", "calendar": "일정", "korea": "국내 업종·수급",
     "short": "공매도", "stocks_kr": "국내 종목", "stocks_global": "해외 종목", "valuechain": "밸류체인",
     "themes": "신기술 테마", "leaders": "주도주", "deriv": "파생 수급", "scan": "차트 포착기",
-    "scan_ath": "신고가 포착", "news": "뉴스", "links": "추천 영상", "disclosures": "공시",
+    "scan_ath": "신고가 포착", "news": "뉴스", "keyman": "키맨 레이더", "links": "추천 영상", "disclosures": "공시",
 }
 GRP = {"kr": "국내", "us": "미국", "world": "아시아·유럽"}
 LAG = {"kr": 1, "us": 1, "world": 2}   # 같은 묶음 최신 날짜보다 이만큼(거래일) 뒤처지면 이상. 해외는 나라별 휴장이 달라 2

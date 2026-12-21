@@ -710,6 +710,7 @@ SECTIONS = {
     "scan": _scan,
     "scan_ath": _scan_ath,
     "news": collect_news,
+    "keyman": _keyman,   # 키맨 레이더 (테스트 화면 /test/ 전용, 2026-12-21)
     "links": _links,
     "disclosures": _disclosures,
 }
