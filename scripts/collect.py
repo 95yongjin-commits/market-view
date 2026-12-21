@@ -685,6 +685,11 @@ def _disclosures():
     return collect_disclosures(CTX)
 
 
+def _keyman():
+    from keyman import collect_keyman
+    return collect_keyman(CTX)
+
+
 def _links():
     from links import collect_links
     return collect_links(CTX)

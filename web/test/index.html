@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="../assets/layout.css?v=4">
 <link rel="stylesheet" href="../assets/lead.css?v=4">
 <link rel="stylesheet" href="../assets/deriv.css?v=3">
+<link rel="stylesheet" href="../assets/keyman.css?v=1">
 </head>
 <body>
 <aside class="side" id="side" aria-label="섹션 메뉴">
@@ -222,6 +223,13 @@
     <ol class="news" id="newsList"></ol>
     <button class="more" id="newsMore" type="button">더 보기</button>
   </section>
+
+  <!-- 키맨 레이더 (테스트 화면 전용, 2026-12-21) -->
+  <section id="sec-keyman" class="sec">
+    <div class="sec-h"><h2>키맨 레이더</h2><span class="asof" id="asof-km"></span><span class="cad" title="자동 업데이트 주기">⟳ 07시 · 장중 2시간마다 · 16시 · 23시</span></div>
+    <p class="muted sm-txt">주도 산업의 핵심 인물이 어떤 분야를 이야기하는지 따라갑니다. 관심 분야는 기사 제목의 단어로 자동 분류한 참고 정보입니다.</p>
+    <div id="kmBox"><div class="err">불러오는 중…</div></div>
+  </section>
 </main>
 
 <footer class="wrap foot">
@@ -248,12 +256,12 @@
       <li>추천 영상·자료는 외부 제작물이며 본 화면의 의견이 아닙니다. 과거 성과는 미래 수익을 보장하지 않습니다.</li>
     </ol>
   </div>
-  <p>데이터 출처: KRX 정보데이터시스템(국내 업종·수급·공매도), Yahoo Finance(지수·주가·원자재), 네이버 증권(금리·환율·종목 목록, 환율은 하나은행 고시 기준), WISEfn WICS(국내 업종 분류), Nasdaq(경제·실적 일정, 미국 종목 목록), 금융감독원 DART(공시), 각 언론사 RSS.</p>
+  <p>데이터 출처: KRX 정보데이터시스템(국내 업종·수급·공매도), Yahoo Finance(지수·주가·원자재), 네이버 증권(금리·환율·종목 목록, 환율은 하나은행 고시 기준), WISEfn WICS(국내 업종 분류), Nasdaq(경제·실적 일정, 미국 종목 목록), 금융감독원 DART(공시), 각 언론사 RSS, 구글 뉴스·각 회사 공식 사이트(키맨 레이더 · 제목·링크만).</p>
 </footer>
 
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal" aria-hidden="true"><div class="modal-box" id="modalBox" role="dialog"></div></div>
-<script src="../assets/layout.js?v=9"></script>
+<script src="../assets/layout.js?v=10"></script>
 <script src="../assets/app.js?v=18"></script>
 <script src="../assets/scan.js?v=5"></script>
 <script src="../assets/guide.js?v=4"></script>
@@ -261,6 +269,7 @@
 <script src="../assets/lead.js?v=4"></script>
 <!-- <script src="../assets/deriv.js?v=3"></script> 파생 수급 중단 -->
 <script src="../assets/disclosure.js?v=1"></script>
+<script src="../assets/keyman.js?v=1"></script>
 <script src="../assets/stats.js?v=2"></script>
 <script data-goatcounter="https://alonkorea.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
