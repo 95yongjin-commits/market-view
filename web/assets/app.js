@@ -413,7 +413,8 @@
   let notesAll = false;
   function renderNotes(c) {
     const box = $("#calNotes");
-    const list = (c.notes || []).filter((x) => x.date >= c.today);
+    const isTest = /\/test\//.test(location.pathname);  // "test": true 일정은 테스트 화면에서만
+    const list = (c.notes || []).filter((x) => x.date >= c.today && (!x.test || isTest));
     if (!list.length) { box.closest(".cal-notes").style.display = "none"; return; }
     box.closest(".cal-notes").style.display = "";
     const dates = [...new Set(list.map((x) => x.date))];
