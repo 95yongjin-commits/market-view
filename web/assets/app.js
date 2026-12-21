@@ -409,7 +409,9 @@
   const CAL = { week: 0 };
   const md = (iso) => { const d = new Date(iso + "T00:00:00"); return `${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})`; };
   /* 정리한 이슈 일정(scripts/events_manual.json): 오늘 이후만, 날짜별 묶음 */
-  const NOTE_CAT = { ipo: "상장·공모", policy: "정책·정치", ind: "산업·행사", kmacro: "국내 지표", macro: "해외 지표", earn: "해외 실적" };
+  const NOTE_CAT = { ipo: "상장·공모", policy: "정책·정치", ind: "산업·행사", kmacro: "국내 지표", macro: "해외 지표", earn: "해외 실적", corp: "기업" };
+  // 기업 일정은 sector(바이오·반도체 등)가 있으면 "기업 · 바이오"처럼 표시
+  const noteCat = (x) => x.cat === "corp" && x.sector ? `기업 · ${x.sector}` : (NOTE_CAT[x.cat] || "");
   let notesAll = false;
   function renderNotes(c) {
     const box = $("#calNotes");
@@ -420,7 +422,7 @@
     const dates = [...new Set(list.map((x) => x.date))];
     const show = notesAll ? dates : dates.slice(0, 6);
     box.innerHTML = `<div class="nt-grid">${show.map((d) => `<div class="nt-day"><div class="cal-day ${d === c.today ? "" : ""}">${md(d)}${d === c.today ? '<span class="today">오늘</span>' : ""}</div>
-      ${list.filter((x) => x.date === d).map((x) => `<div class="nt"><span class="nt-c c-${esc(x.cat)}">${NOTE_CAT[x.cat] || ""}</span><span>${esc(x.text)}</span></div>`).join("")}</div>`).join("")}</div>
+      ${list.filter((x) => x.date === d).map((x) => `<div class="nt"><span class="nt-c c-${esc(x.cat)}">${esc(noteCat(x))}</span><span>${esc(x.text)}</span></div>`).join("")}</div>`).join("")}</div>
       ${dates.length > 6 ? `<button type="button" class="nt-more" id="ntMore">${notesAll ? "접기" : `이후 일정 ${dates.length - 6}일 더 보기`}</button>` : ""}`;
     const b = $("#ntMore");
     if (b) b.onclick = () => { notesAll = !notesAll; renderNotes(c); };
