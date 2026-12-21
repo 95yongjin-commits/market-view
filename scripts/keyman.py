@@ -35,13 +35,13 @@ KEYMEN = [
         "exclude": re.compile(r"다니엘라|Daniela", re.I),
     },
     {
-        "id": "huang", "name": "젠슨 황", "role": "엔비디아 CEO", "official": "NVIDIA",
+        "id": "altman", "name": "샘 올트먼", "role": "오픈AI CEO", "official": "OpenAI",
         "feeds": [
-            ("official", "global", "site:nvidianews.nvidia.com", "en"),
-            ("news", "global", '"Jensen Huang"', "en"),
-            ("news", "kr", '"젠슨 황" OR 젠슨황', "ko"),
+            ("official", "global", "site:openai.com/index", "en"),
+            ("news", "global", '"Sam Altman"', "en"),
+            ("news", "kr", '"샘 올트먼" OR 올트먼 OR 알트먼', "ko"),
         ],
-        "must": re.compile(r"Jensen|젠슨", re.I),
+        "must": re.compile(r"Altman|올트먼|알트먼", re.I),
     },
     {
         "id": "musk", "name": "일론 머스크", "role": "테슬라·스페이스X·xAI CEO", "official": "",
@@ -53,13 +53,13 @@ KEYMEN = [
         "exclude": re.compile(r"킴벌|Kimbal|메이 머스크|Maye Musk", re.I),
     },
     {
-        "id": "altman", "name": "샘 올트먼", "role": "오픈AI CEO", "official": "OpenAI",
+        "id": "huang", "name": "젠슨 황", "role": "엔비디아 CEO", "official": "NVIDIA",
         "feeds": [
-            ("official", "global", "site:openai.com/index", "en"),
-            ("news", "global", '"Sam Altman"', "en"),
-            ("news", "kr", '"샘 올트먼" OR 올트먼 OR 알트먼', "ko"),
+            ("official", "global", "site:nvidianews.nvidia.com", "en"),
+            ("news", "global", '"Jensen Huang"', "en"),
+            ("news", "kr", '"젠슨 황" OR 젠슨황', "ko"),
         ],
-        "must": re.compile(r"Altman|올트먼|알트먼", re.I),
+        "must": re.compile(r"Jensen|젠슨", re.I),
     },
 ]
 # 관심 분야: 제목에 이 단어가 있으면 해당 분야로 센다
