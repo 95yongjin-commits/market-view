@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import email.utils
 import re
+import time
 from datetime import datetime, timedelta
 
 import requests
@@ -95,8 +96,13 @@ _FIELD_RX = {
 
 def _fetch(kind: str, region: str, q: str, lang: str, official: str = "") -> list[dict]:
     hl, gl, ceid = ("ko", "KR", "KR:ko") if lang == "ko" else ("en-US", "US", "US:en")
-    r = requests.get(GN, params={"q": f"{q} when:30d", "hl": hl, "gl": gl, "ceid": ceid},
-                     headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+    # 구글 뉴스는 요청이 몰리면 429(잠시 차단)를 준다 → 기다렸다 다시 시도, 브라우저 UA도 번갈아 사용
+    for i, wait in enumerate((0, 6, 20)):
+        time.sleep(wait)
+        r = requests.get(GN, params={"q": f"{q} when:30d", "hl": hl, "gl": gl, "ceid": ceid},
+                         headers=UA if i % 2 else {"User-Agent": "Mozilla/5.0"}, timeout=15)
+        if r.status_code not in (429, 503):
+            break
     r.raise_for_status()
     out = []
     for it in _rss_items(r.content):
@@ -155,6 +161,7 @@ def collect_keyman(ctx: dict) -> dict:
             except Exception as e:
                 status.append(f"{kind}/{region}:ERR")
                 log("키맨 뉴스 실패", km["id"], q, e)
+            time.sleep(2)   # 연속 요청 간격
         log("키맨", km["id"], ", ".join(status))
         # 새로 받은 것 우선(공식 표시 유지), 직전 목록과 합쳐 중복 제거
         merged, seen = [], set()
