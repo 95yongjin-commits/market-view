@@ -4,7 +4,8 @@
 제목에 나온 관심 분야 단어를 주 단위로 센다.
   - 출처: 구글 뉴스 RSS(해외·국내 검색) + 회사 공식 사이트(앤트로픽·엔비디아·오픈AI, 구글 뉴스 site: 검색)
   - 제목·링크만 저장(본문 저장·요약 없음). 유료 기사도 제목·링크까지만.
-  - 실행마다 직전 데이터와 합쳐 최근 90일을 쌓는다(구글 뉴스는 최근 30일·100건만 줌).
+  - 실행마다 직전 데이터와 합쳐 최근 90일을 쌓는다. 구글 뉴스는 기간 내 관련도순 100건만 주므로
+    평소엔 최근 1일만 받고(오늘 기사 누락 방지), 직전 데이터가 없을 때만 30일로 채운다.
 인물을 늘리려면 KEYMEN에 항목을 추가한다.
 """
 from __future__ import annotations
@@ -94,12 +95,12 @@ _FIELD_RX = {
 }
 
 
-def _fetch(kind: str, region: str, q: str, lang: str, official: str = "") -> list[dict]:
+def _fetch(kind: str, region: str, q: str, lang: str, official: str = "", window: str = "30d") -> list[dict]:
     hl, gl, ceid = ("ko", "KR", "KR:ko") if lang == "ko" else ("en-US", "US", "US:en")
     # 구글 뉴스는 요청이 몰리면 429(잠시 차단)를 준다 → 기다렸다 다시 시도, 브라우저 UA도 번갈아 사용
     for i, wait in enumerate((0, 6, 20)):
         time.sleep(wait)
-        r = requests.get(GN, params={"q": f"{q} when:30d", "hl": hl, "gl": gl, "ceid": ceid},
+        r = requests.get(GN, params={"q": f"{q} when:{window}", "hl": hl, "gl": gl, "ceid": ceid},
                          headers=UA if i % 2 else {"User-Agent": "Mozilla/5.0"}, timeout=15)
         if r.status_code not in (429, 503):
             break
@@ -148,10 +149,13 @@ def collect_keyman(ctx: dict) -> dict:
     cutoff = (now_kst() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     people, ok = [], 0
     for km in KEYMEN:
+        # 구글 뉴스는 기간 안에서 '관련도순 100건'만 준다 → 30일로 검색하면 오늘 기사가 빠진다(2026-12-21 확인).
+        # 직전 데이터가 있으면 최근 1일만 받아 쌓고(하루 8번·주말 3번 갱신이라 빈틈 없음), 처음일 때만 30일로 채운다.
+        window = "1d" if (prev_by.get(km["id"]) or {}).get("items") else "30d"
         got, status = [], []
         for kind, region, q, lang in km["feeds"]:
             try:
-                rows = _fetch(kind, region, q, lang, km["official"])
+                rows = _fetch(kind, region, q, lang, km["official"], window)
                 if kind != "official":
                     ex = km.get("exclude")
                     rows = [x for x in rows if km["must"].search(x["title"]) and not (ex and ex.search(x["title"]))]
