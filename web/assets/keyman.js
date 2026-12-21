@@ -1,5 +1,6 @@
 /*! Daily Market View · 2026.12 */
-/* 키맨 레이더 (테스트 화면 /test/ 전용): 인물 관련 소식 + 관심 분야 주간 추이 */
+/* 키맨 레이더: 인물 관련 소식 + 관심 분야 주간 추이.
+   데이터(약 0.5~1MB)는 첫 화면을 느리게 하지 않도록 '키맨 레이더'를 처음 열 때 받는다. */
 (function () {
   "use strict";
   function start() {
@@ -10,13 +11,26 @@
     const WD = ["일", "월", "화", "수", "목", "금", "토"];
     let D = null, P = null, kind = "all", field = null, all = false;
 
-    fetch(`data/keyman.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
-      D = d;
-      if (!D || !D.people || !D.people.length) { box.innerHTML = `<div class="err">키맨 소식을 불러오지 못했습니다.</div>`; return; }
-      P = D.people[0];
-      $("#asof-km").innerHTML = `갱신 ${esc(D.updated || "")} · 출처 구글 뉴스·각 회사 공식 사이트` + staleBadge("keyman");
-      render();
-    });
+    const sec = document.getElementById("sec-keyman");
+    const pane = sec && sec.closest(".pane");
+    let loaded = false;
+    const shown = () => sec.classList.contains("on") && (!pane || pane.classList.contains("on"));
+    function load() {
+      if (loaded || !shown()) return;
+      loaded = true;
+      mo.disconnect();
+      fetch(`data/keyman.json${NC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+        D = d;
+        if (!D || !D.people || !D.people.length) { box.innerHTML = `<div class="err">키맨 소식을 불러오지 못했습니다.</div>`; return; }
+        P = D.people[0];
+        $("#asof-km").innerHTML = `갱신 ${esc(D.updated || "")} · 출처 구글 뉴스·각 회사 공식 사이트` + staleBadge("keyman");
+        render();
+      });
+    }
+    // 탭·버튼 전환은 class "on"으로 표시된다 → 바뀔 때마다 보이는지 확인
+    const mo = new MutationObserver(load);
+    [sec, pane].filter(Boolean).forEach((n) => mo.observe(n, { attributes: true, attributeFilter: ["class"] }));
+    load();
 
     const since = (days) => { const d = new Date(Date.now() - days * 864e5); return d.toISOString().slice(0, 10); };
     const match = (x) => (kind === "all" || (kind === "official" ? x.kind === "official" : x.kind === "news" && x.region === kind))
