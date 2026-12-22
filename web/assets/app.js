@@ -204,7 +204,7 @@
     if (!d) { $("#stJump").innerHTML = ""; return (board.innerHTML = `<div class="err">종목 데이터를 불러오지 못했습니다.</div>`); }
     const isKr = ST.uni === "kr";
     $("#asof-stocks").innerHTML = (isKr ? `KRX ${d.date} 종가 기준 · WICS 중분류 · 업종별 시총 상위 최대 20종목`
-      : `미국 ${d.date} 종가 기준 · 미국 상장 대형주(ADR 포함) · 테마별 시총 상위 최대 20종목`) + staleBadge(isKr ? "stocks_kr" : "stocks_global");
+      : `미국 ${d.date} 종가 기준 · 미국 상장 대형주·테마주(ADR 포함) · 칸별 시총 상위 최대 20종목`) + staleBadge(isKr ? "stocks_kr" : "stocks_global");
     const key = ST_KEY[ST.per];
     const secs = d.sectors.filter((s) => !s.test || IS_TEST).sort((a, b) => (isN(b.med[ST.per]) ? b.med[ST.per] : -1e9) - (isN(a.med[ST.per]) ? a.med[ST.per] : -1e9));
     $("#stJump").innerHTML = secs.map((s, i) => `<button type="button" class="chip" data-j="${i}">${esc(s.name)}<span class="pc ${cls(s.med[ST.per])}">${pct(s.med[ST.per], 1)}</span></button>`).join("");

@@ -55,7 +55,7 @@ PB용 사내 참고 시황 사이트. GitHub Pages(web/) + GitHub Actions 자동
 - events.json만 바꾸는 push는 update.yml을 돌리지 않는다(paths-ignore: store/**). 또 공시 부분 갱신이 전체 갱신보다 먼저 시작하면 옛 일정으로 덮어쓴다(2026-12-22 16:24 사례) → 일정 공개 후 배포 순서를 확인하고, 필요하면 한 번 더 배포.
 - 보호예수 해제일은 상장일 + 기간으로 계산하고 주식 수는 "증권신고서 기준"으로 표기. 해제일이 휴일이면 표기.
 
-- 해외 종목·테마 ETF 테스트 칸(2026-12-23): `stocks.py` GLOBAL_UNIVERSE에 '희토류·핵심광물'(MP·USAR·ALOY 등)·'양자컴퓨팅'(IONQ·RGTI 등) 등 중소형 테마 칸 10개(같은 날 로봇·원전·우주·드론·게임·가상자산·AI 데이터센터·광통신 추가, 다른 칸과 종목 겹침 허용), `collect.py` THEMES에 REMX·QTUM·NLR·UFO·DRNZ·ESPO·BKCH. `TEST_SECTORS`·`TEST_THEMES`에 있으면 데이터에 `"test": true` → app.js가 본 사이트에서 숨김. 공개 시 그 집합에서 빼면 된다. (회사 PC는 yfinance가 SSL로 막힘 → 티커 확인은 PowerShell로 야후 chart API)
+- 해외 종목·테마 ETF 테스트 칸(2026-12-23): `stocks.py` GLOBAL_UNIVERSE에 '희토류·핵심광물'(MP·USAR·ALOY 등)·'양자컴퓨팅'(IONQ·RGTI 등) 등 중소형 테마 칸 10개(같은 날 로봇·원전·우주·드론·게임·가상자산·AI 데이터센터·광통신 추가, 다른 칸과 종목 겹침 허용), `collect.py` THEMES에 REMX·QTUM·NLR·UFO·DRNZ·ESPO·BKCH. `TEST_SECTORS`·`TEST_THEMES`에 있으면 데이터에 `"test": true` → app.js가 본 사이트에서 숨김. 같은 날 본 사이트 공개(두 집합은 비워 둠, 다음 테스트 때 다시 사용). (회사 PC는 yfinance가 SSL로 막힘 → 티커 확인은 PowerShell로 야후 chart API)
 
 ## 신기술 테마 추가 방법
 1. 사용자가 바탕화면 `데일리 마켓 신기술 카테고리 리포트\<테마명>` 폴더에 리포트를 넣는다.

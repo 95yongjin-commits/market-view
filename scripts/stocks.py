@@ -193,8 +193,7 @@ GLOBAL_UNIVERSE = {
     "AI 데이터센터": "CRWV 코어위브|NBIS 네비우스|IREN 아이렌|APLD 어플라이드디지털|CIFR 사이퍼|WULF 테라울프",
     "광통신·연결": "LITE 루멘텀|COHR 코히런트|CIEN 시에나|ALAB 아스테라랩스|CRDO 크리도|FN 패브리넷|AAOI 어플라이드옵토",
 }
-TEST_SECTORS = {"희토류·핵심광물", "양자컴퓨팅", "로봇·자동화", "원전·SMR", "우주·위성", "드론·UAM",
-                "게임·메타버스", "가상자산", "AI 데이터센터", "광통신·연결"}  # 2026-12-23 추가, 본 사이트 공개 시 이 이름을 빼면 된다
+TEST_SECTORS: set[str] = set()  # 칸 이름을 넣으면 테스트 화면에서만 보인다 (2026-12-23 테마 10칸 본 사이트 공개)
 
 
 def _fundamentals(t: str) -> tuple[str, dict]:

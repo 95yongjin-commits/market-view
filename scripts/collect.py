@@ -227,7 +227,7 @@ THEMES = [
     ("REMX", "희토류·전략금속"), ("QTUM", "양자컴퓨팅"), ("NLR", "원전"), ("UFO", "우주"),
     ("DRNZ", "드론"), ("ESPO", "게임·e스포츠"), ("BKCH", "블록체인·가상자산"),
 ]
-TEST_THEMES = {"REMX", "QTUM", "NLR", "UFO", "DRNZ", "ESPO", "BKCH"}  # 2026-12-23 추가, 테스트 화면에서만(본 사이트 공개 시 빼면 된다)
+TEST_THEMES: set[str] = set()  # 티커를 넣으면 테스트 화면에서만 보인다 (2026-12-23 7개 본 사이트 공개)
 
 
 def collect_global() -> dict:
