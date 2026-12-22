@@ -557,6 +557,9 @@ b.lv-warm, .gd.lv-warm .gd-h b { color: #f5a524; }
 .nt-c.c-macro, .nt-c.c-earn { background: var(--down-soft); color: var(--down); }
 .nt-c.c-kmacro { background: var(--bg-2); color: var(--ink); border: 1px solid var(--line-2); }
 .nt-c.c-corp { background: color-mix(in srgb, var(--c-ins) 16%, transparent); color: var(--c-ins); }  /* 기업 일정(학회 발표·임상 등) */
+.nt-ph { margin: 18px 0 2px; font-size: 13.5px; font-weight: 800; color: var(--ink); padding-top: 12px; border-top: 1px solid var(--line); }  /* 시기별 일정(날짜 미정) */
+.nt-ph small { font-weight: 500; font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+.nt-y { margin-left: 6px; font-size: 11px; color: var(--muted); font-weight: 500; }
 .nt-more { margin-top: 10px; font-size: 12.5px; color: var(--accent); font-weight: 700; padding: 0; }
 
 /* ── 왼쪽 고정 사이드바 (넓은 화면) ─────────────────── */

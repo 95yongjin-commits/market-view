@@ -416,8 +416,11 @@
   function renderNotes(c) {
     const box = $("#calNotes");
     const isTest = /\/test\//.test(location.pathname);  // "test": true 일정은 테스트 화면에서만
-    const list = (c.notes || []).filter((x) => x.date >= c.today && (!x.test || isTest));
-    if (!list.length) { box.closest(".cal-notes").style.display = "none"; return; }
+    const all = (c.notes || []).filter((x) => x.date >= c.today && (!x.test || isTest));
+    // "when"(예: 2027년 상반기)이 있으면 날짜 미정 일정 → 아래 '시기별 일정'에 묶음. date는 그 시기의 마지막 날(지나면 사라짐)
+    const list = all.filter((x) => !x.when), per = all.filter((x) => x.when);
+    renderPeriod(per);
+    if (!all.length) { box.closest(".cal-notes").style.display = "none"; return; }
     box.closest(".cal-notes").style.display = "";
     const dates = [...new Set(list.map((x) => x.date))];
     const show = notesAll ? dates : dates.slice(0, 6);
@@ -426,6 +429,20 @@
       ${dates.length > 6 ? `<button type="button" class="nt-more" id="ntMore">${notesAll ? "접기" : `이후 일정 ${dates.length - 6}일 더 보기`}</button>` : ""}`;
     const b = $("#ntMore");
     if (b) b.onclick = () => { notesAll = !notesAll; renderNotes(c); };
+  }
+
+  function renderPeriod(per) {
+    const box = $("#calPeriod");
+    if (!box) return;
+    if (!per.length) { box.style.display = "none"; return; }
+    box.style.display = "";
+    // 시기 끝 날짜순, 끝이 같으면 짧은 기간 먼저: 3월 → 1분기, 6월 → 2분기 → 상반기
+    const rank = (w) => /분기/.test(w) ? 2 : /반기/.test(w) ? 3 : /월/.test(w) ? 1 : 4;
+    const end = {}; per.forEach((x) => { end[x.when] = x.date; });
+    const whens = Object.keys(end).sort((a, b) => end[a].localeCompare(end[b]) || rank(a) - rank(b));
+    box.innerHTML = `<h4 class="nt-ph">시기별 일정 <small>날짜가 정해지지 않은 일정 · 회사 언급·리포트 기준</small></h4>
+      <div class="nt-grid">${whens.map((w) => `<div class="nt-day"><div class="cal-day">${esc(w.replace(/^\d{4}년 /, ""))}<span class="nt-y">${esc((w.match(/^\d{4}/) || [""])[0])}</span></div>
+      ${per.filter((x) => x.when === w).sort((a, b) => (a.sector || "").localeCompare(b.sector || "")).map((x) => `<div class="nt"><span class="nt-c c-${esc(x.cat)}">${esc(noteCat(x))}</span><span>${esc(x.text)}</span></div>`).join("")}</div>`).join("")}</div>`;
   }
 
   function renderCal() {
