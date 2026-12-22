@@ -224,7 +224,9 @@ THEMES = [
     ("URA", "우라늄·원전"), ("TAN", "태양광"), ("LIT", "2차전지·리튬"), ("IBB", "바이오"),
     ("KRE", "지역은행"), ("XHB", "주택건설"), ("JETS", "항공"), ("GDX", "금광"),
     ("BOTZ", "로봇·AI"), ("CIBR", "사이버보안"), ("XME", "금속·광산"), ("PAVE", "인프라"),
+    ("REMX", "희토류·전략금속"), ("QTUM", "양자컴퓨팅"),
 ]
+TEST_THEMES = {"REMX", "QTUM"}  # 2026-12-23 추가, 테스트 화면에서만(본 사이트 공개 시 빼면 된다)
 
 
 def collect_global() -> dict:
@@ -251,7 +253,7 @@ def collect_global() -> dict:
             indices[grp].append(row)
     commodities = [row for t, name, unit in COMMODITIES if (row := pack(t, name, unit=unit))]
     us_sectors = [row for t, name in US_SECTORS if (row := pack(t, name))]
-    themes = [row for t, name in THEMES if (row := pack(t, name))]
+    themes = [row for t, name in THEMES if (row := pack(t, name, **({"test": True} if t in TEST_THEMES else {})))]
     for rows in (us_sectors, themes):
         for r in rows:
             r.pop("spark", None)

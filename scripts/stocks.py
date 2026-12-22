@@ -176,7 +176,13 @@ GLOBAL_UNIVERSE = {
                      "MELI 메르카도리브레|SONY 소니|CPNG 쿠팡|GRAB 그랩|NU 누홀딩스|TCOM 트립닷컴",
     "소재": "LIN 린데|SHW 셔윈윌리엄스|FCX 프리포트맥모란|NEM 뉴몬트|APD 에어프로덕츠|ECL 에코랩|SCCO 서던코퍼|"
           "BHP BHP|RIO 리오틴토|VALE 발레|NUE 뉴코|DOW 다우|CTVA 코르테바|ALB 앨버말",
+    # 아래 두 칸은 중소형 테마주(대형주 기준 예외). TEST_SECTORS에 있으면 테스트 화면에서만 보인다
+    "희토류·핵심광물": "MP MP머티리얼즈|USAR USA레어어스|ALOY 리얼로이스|UUUU 에너지퓨얼스|METC 라마코리소시스|"
+                    "NB 니오코프|CRML 크리티컬메탈스",
+    "양자컴퓨팅": "IONQ 아이온큐|RGTI 리게티|QBTS 디웨이브|QUBT 퀀텀컴퓨팅|INFQ 인플렉션|XNDU 자나두|"
+               "ARQQ 아킷퀀텀|LAES 실SQ",
 }
+TEST_SECTORS = {"희토류·핵심광물", "양자컴퓨팅"}  # 2026-12-23 추가, 본 사이트 공개 시 이 이름을 빼면 된다
 
 
 def _fundamentals(t: str) -> tuple[str, dict]:
@@ -221,7 +227,7 @@ def collect_stocks_global(ctx: dict) -> dict:
     today = now_kst().strftime("%Y-%m-%d")
     prev = ctx.get("load_prev", lambda n: None)("stocks_global") or {}
     fund = prev.get("fund") or {}
-    if prev.get("fund_date") != today or len(fund) < len(tickers) * 0.7:
+    if prev.get("fund_date") != today or len(fund) < len(tickers) * 0.7 or any(t not in fund for t in tickers):
         log(f"글로벌 펀더멘털 {len(tickers)}종목 수신 중…")
         new = {}
         with ThreadPoolExecutor(max_workers=6) as ex:
@@ -257,6 +263,8 @@ def collect_stocks_global(ctx: dict) -> dict:
     for sec, rows in by_sec.items():
         rows.sort(key=lambda r: -(r["mcap"] or 0))
         sectors.append(_sector_summary(sec, rows[:PER_SECTOR]))
+        if sec in TEST_SECTORS:
+            sectors[-1]["test"] = True
     any_date = next((s["stocks"][0]["date"] for s in sectors if s["stocks"]), "")
     return {"date": any_date, "ccy": "USD", "sectors": sectors, "count": len(rank),
             "fund_date": fund_date, "fund": fund}

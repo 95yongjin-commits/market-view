@@ -5,6 +5,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const NC = "?t=" + Date.now();
   const D = {};
+  const IS_TEST = /\/test\//.test(location.pathname);  // "test": true 항목(섹터·테마 ETF)은 테스트 화면에서만
 
   /* ── 포맷 ─────────────────────────────────────────── */
   const isN = (v) => typeof v === "number" && isFinite(v);
@@ -154,7 +155,7 @@
       $("#sectorHint").textContent = "KRX 업종 분류 기준, 업종 내 시가총액 가중 수익률입니다. 업종을 누르면 대표 종목과 수급을 볼 수 있습니다.";
     } else {
       if (!D.global) return ($("#sectorBars").innerHTML = `<div class="err">해외 섹터 데이터를 불러오지 못했습니다.</div>`);
-      rows = SEC.uni === "US" ? D.global.us_sectors : D.global.themes; key = KEY_GL[SEC.per];
+      rows = (SEC.uni === "US" ? D.global.us_sectors : D.global.themes).filter((x) => !x.test || IS_TEST); key = KEY_GL[SEC.per];
       const dt = rows[0] && rows[0].date;
       $("#asof-sector").innerHTML = `미국 ${dt || ""} 종가 기준 · 대표 ETF 수익률` + staleBadge("global");
       $("#sectorHint").textContent = SEC.uni === "US" ? "S&P 500 섹터 SPDR ETF(XLK 등) 기준입니다." : "미국 상장 대표 테마 ETF 기준입니다. 이름 옆이 ETF 티커입니다.";
@@ -205,7 +206,7 @@
     $("#asof-stocks").innerHTML = (isKr ? `KRX ${d.date} 종가 기준 · WICS 중분류 · 업종별 시총 상위 최대 20종목`
       : `미국 ${d.date} 종가 기준 · 미국 상장 대형주(ADR 포함) · 테마별 시총 상위 최대 20종목`) + staleBadge(isKr ? "stocks_kr" : "stocks_global");
     const key = ST_KEY[ST.per];
-    const secs = d.sectors.slice().sort((a, b) => (isN(b.med[ST.per]) ? b.med[ST.per] : -1e9) - (isN(a.med[ST.per]) ? a.med[ST.per] : -1e9));
+    const secs = d.sectors.filter((s) => !s.test || IS_TEST).sort((a, b) => (isN(b.med[ST.per]) ? b.med[ST.per] : -1e9) - (isN(a.med[ST.per]) ? a.med[ST.per] : -1e9));
     $("#stJump").innerHTML = secs.map((s, i) => `<button type="button" class="chip" data-j="${i}">${esc(s.name)}<span class="pc ${cls(s.med[ST.per])}">${pct(s.med[ST.per], 1)}</span></button>`).join("");
     $("#stJump").onclick = (e) => {
       const b = e.target.closest(".chip");
