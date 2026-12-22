@@ -176,13 +176,25 @@ GLOBAL_UNIVERSE = {
                      "MELI 메르카도리브레|SONY 소니|CPNG 쿠팡|GRAB 그랩|NU 누홀딩스|TCOM 트립닷컴",
     "소재": "LIN 린데|SHW 셔윈윌리엄스|FCX 프리포트맥모란|NEM 뉴몬트|APD 에어프로덕츠|ECL 에코랩|SCCO 서던코퍼|"
           "BHP BHP|RIO 리오틴토|VALE 발레|NUE 뉴코|DOW 다우|CTVA 코르테바|ALB 앨버말",
-    # 아래 두 칸은 중소형 테마주(대형주 기준 예외). TEST_SECTORS에 있으면 테스트 화면에서만 보인다
+    # 아래 칸들은 중소형 포함 테마주(대형주 기준 예외), 다른 칸과 종목이 겹칠 수 있다. TEST_SECTORS에 있으면 테스트 화면에서만 보인다
     "희토류·핵심광물": "MP MP머티리얼즈|USAR USA레어어스|ALOY 리얼로이스|UUUU 에너지퓨얼스|METC 라마코리소시스|"
                     "NB 니오코프|CRML 크리티컬메탈스",
     "양자컴퓨팅": "IONQ 아이온큐|RGTI 리게티|QBTS 디웨이브|QUBT 퀀텀컴퓨팅|INFQ 인플렉션|XNDU 자나두|"
                "ARQQ 아킷퀀텀|LAES 실SQ",
+    "로봇·자동화": "TER 테라다인|ROK 로크웰오토메이션|ZBRA 지브라|SYM 심보틱|CGNX 코그넥스|SERV 서브로보틱스|RR 리치테크로보틱스",
+    "원전·SMR": "CCJ 카메코|BWXT BWXT|LEU 센트러스|OKLO 오클로|SMR 뉴스케일|NNE 나노뉴클리어|UEC 우라늄에너지",
+    "우주·위성": "RKLB 로켓랩|ASTS AST스페이스모바일|VSAT 비아샛|IRDM 이리듐|FLY 파이어플라이|PL 플래닛랩스|"
+              "LUNR 인튜이티브머신스|RDW 레드와이어",
+    "드론·UAM": "AVAV 에어로바이런먼트|KTOS 크라토스|JOBY 조비|ACHR 아처|ONDS 온다스|UMAC 언유주얼머신즈|"
+               "RCAT 레드캣|EH 이항",
+    "게임·메타버스": "SONY 소니|NTES 넷이즈|NTDOY 닌텐도|EA EA|TTWO 테이크투|RBLX 로블록스|U 유니티",
+    "가상자산": "HOOD 로빈후드|COIN 코인베이스|MSTR 스트래티지|CRCL 서클|GLXY 갤럭시디지털|RIOT 라이엇|"
+            "MARA 마라|CLSK 클린스파크",
+    "AI 데이터센터": "CRWV 코어위브|NBIS 네비우스|IREN 아이렌|APLD 어플라이드디지털|CIFR 사이퍼|WULF 테라울프",
+    "광통신·연결": "LITE 루멘텀|COHR 코히런트|CIEN 시에나|ALAB 아스테라랩스|CRDO 크리도|FN 패브리넷|AAOI 어플라이드옵토",
 }
-TEST_SECTORS = {"희토류·핵심광물", "양자컴퓨팅"}  # 2026-12-23 추가, 본 사이트 공개 시 이 이름을 빼면 된다
+TEST_SECTORS = {"희토류·핵심광물", "양자컴퓨팅", "로봇·자동화", "원전·SMR", "우주·위성", "드론·UAM",
+                "게임·메타버스", "가상자산", "AI 데이터센터", "광통신·연결"}  # 2026-12-23 추가, 본 사이트 공개 시 이 이름을 빼면 된다
 
 
 def _fundamentals(t: str) -> tuple[str, dict]:
@@ -221,7 +233,7 @@ def collect_stocks_global(ctx: dict) -> dict:
         for item in s.split("|"):
             t, name = item.strip().split(" ", 1)
             universe.append((t, name, sec))
-    tickers = [t for t, _, _ in universe]
+    tickers = list(dict.fromkeys(t for t, _, _ in universe))  # 테마 칸끼리 겹치는 종목은 한 번만 받는다
 
     # 시총·PER 은 하루 한 번만 새로 받는다 (야후 호출량 절약)
     today = now_kst().strftime("%Y-%m-%d")
