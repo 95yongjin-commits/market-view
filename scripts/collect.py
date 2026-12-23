@@ -130,7 +130,60 @@ def yf_closes(tickers: list[str]) -> dict[str, pd.Series]:
             out[t] = s
         except Exception:
             pass
+    us_gap_fill(out)
     return out
+
+
+def _us_ticker(t: str) -> bool:
+    return not t.startswith("^") and "." not in t and "=" not in t
+
+
+def us_gap_fill(out: dict[str, pd.Series]) -> None:
+    """야후가 미국 종목 일봉의 중간 날짜를 통째로 비우는 경우(2026-12-22 284/285종목)가 있어
+    최근 10거래일 중 빈 날짜를 Nasdaq 시세 이력의 종가로 채운다. 빈 날짜가 없으면 아무것도 하지 않는다."""
+    us = [t for t in out if _us_ticker(t) and len(out[t])]
+    if not us:
+        return
+    try:
+        rows = requests.get(NAVER_FIX["^GSPC"], params={"page": 1, "pageSize": 10}, headers=UA, timeout=10).json()
+        days = sorted({pd.Timestamp(str(x["localTradedAt"])[:10]) for x in rows})
+    except Exception as e:
+        log(f"  미국 거래일 확인 실패 → 빈 날짜 보완 생략: {e}")
+        return
+    need = {}
+    for t in us:
+        s = out[t]
+        miss = [d for d in days if d not in s.index and s.index[0] < d < s.index[-1]]
+        if miss:
+            need[t] = miss
+    if not need:
+        return
+    lo, hi = min(min(v) for v in need.values()), max(max(v) for v in need.values())
+
+    def fetch(t):
+        for ac in ("stocks", "etf"):
+            try:
+                j = nasdaq_get(f"https://api.nasdaq.com/api/quote/{t.replace('-', '.')}/historical",
+                               {"assetclass": ac, "fromdate": f"{lo - pd.Timedelta(days=3):%Y-%m-%d}",
+                                "todate": f"{hi + pd.Timedelta(days=1):%Y-%m-%d}", "limit": 20},  # 시작=끝이면 400 오류
+                               timeout=10, tries=1)
+                rows = (((j.get("data") or {}).get("tradesTable") or {}).get("rows")) or []
+                if rows:
+                    return t, {pd.Timestamp(datetime.strptime(r["date"], "%m/%d/%Y")):
+                               float(str(r["close"]).replace("$", "").replace(",", "")) for r in rows}
+            except Exception:
+                pass
+        return t, {}
+
+    from concurrent.futures import ThreadPoolExecutor
+    filled = 0
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for t, px in ex.map(fetch, list(need)):
+            add = {d: px[d] for d in need[t] if d in px}
+            if add:
+                out[t] = pd.concat([out[t], pd.Series(add)]).sort_index()
+                filled += 1
+    log(f"  미국 일봉 빈 날짜 보완 {filled}/{len(need)}종목 ({', '.join(f'{d:%m/%d}' for d in sorted({d for v in need.values() for d in v}))})")
 
 
 # 야후가 한국 지수의 당일 일봉을 null로 늦게 채우는 경우가 잦아 meta 값으로 보완
