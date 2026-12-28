@@ -19,6 +19,19 @@ LABEL = {
 }
 GRP = {"kr": "국내", "us": "미국", "world": "아시아·유럽"}
 LAG = {"kr": 1, "us": 1, "world": 2}   # 같은 묶음 최신 날짜보다 이만큼(거래일) 뒤처지면 이상. 해외는 나라별 휴장이 달라 2
+# 유럽 지수(독일 거래소)는 휴장일을 날짜 차이에서 뺀다 (2026-12-28: 12/24~26 크리스마스 휴장을 '멈춤'으로 잘못 알림)
+EU_INDEX = {"유로스톡스 50", "독일 DAX"}
+
+
+def eu_holidays(year: int) -> set[str]:
+    """독일 거래소(Xetra) 휴장일: 1/1, 성금요일, 부활절 월요일, 5/1, 12/24·25·26·31"""
+    from datetime import timedelta
+    from dateutil.easter import easter
+    e = easter(year)
+    days = {f"{year}-01-01", f"{year}-05-01", f"{year}-12-24", f"{year}-12-25", f"{year}-12-26", f"{year}-12-31"}
+    return days | {(e - timedelta(days=2)).isoformat(), (e + timedelta(days=1)).isoformat()}
+
+
 MOVE = {"index": 15.0, "fx": 5.0}      # 하루 등락률(%) 이 이상이면 잘못된 값 의심 (VIX 제외)
 
 
@@ -50,7 +63,11 @@ def problems(out: Path, failed: list[str], ctx: dict, expect: dict) -> dict[str,
             for r in rows:
                 if not r.get("date") or not dates or r.get("name") == "VIX":
                     continue
-                lag = len([d for d in dates if d > r["date"]])
+                later = [d for d in dates if d > r["date"]]
+                if r.get("name") in EU_INDEX:
+                    hol = set().union(*(eu_holidays(int(d[:4])) for d in later)) if later else set()
+                    later = [d for d in later if d not in hol]
+                lag = len(later)
                 if lag >= LAG[grp]:
                     P[f"idx-old:{r['name']}"] = f"{r['name']} 날짜가 {r['date']}에 멈춤 (다른 지수는 {dates[-1]})"
                 if r["name"] != "VIX" and r.get("pct") is not None and abs(r["pct"]) >= MOVE["index"]:
